@@ -138,14 +138,6 @@ onUnmounted(() => {
         <button class="icon-button sidebar-close" :aria-label="t('app.closeMenu')" @click="mobileMenuOpen = false"><X :size="18" /></button>
       </div>
 
-      <div class="workspace-switcher">
-        <div class="workspace-avatar">{{ finance.workspace?.name?.slice(0, 1) ?? 'M' }}</div>
-        <div class="workspace-meta">
-          <strong>{{ finance.workspace?.name ?? t('app.localWorkspace') }}</strong>
-          <span>{{ t('app.onThisDevice') }}</span>
-        </div>
-      </div>
-
       <div class="nav-label">{{ t('app.caption') }}</div>
       <nav class="primary-nav" :aria-label="t('app.caption')">
         <RouterLink v-for="item in links" :key="item.to" :to="item.to" class="nav-link" :class="{ active: route.path === item.to }" @click="mobileMenuOpen = false">
@@ -156,15 +148,6 @@ onUnmounted(() => {
       </nav>
 
       <div class="sidebar-spacer"></div>
-
-      <RouterLink to="/settings" class="nav-link settings-link" :class="{ active: route.path === '/settings' }" @click="mobileMenuOpen = false">
-        <Settings :size="19" />
-        <span>{{ t('nav.settings') }}</span>
-      </RouterLink>
-
-      <div class="sidebar-footer">
-        <span class="version-label">{{ t('app.version') }}</span>
-      </div>
       <div class="sidebar-resize-handle" role="separator" aria-orientation="vertical" aria-label="Resize sidebar" @pointerdown="startSidebarResize"></div>
     </aside>
 
@@ -191,6 +174,9 @@ onUnmounted(() => {
             <Sun v-if="isDark" :size="18" />
             <Moon v-else :size="18" />
           </button>
+          <RouterLink to="/settings" class="icon-button quick-toggle" :class="{ active: route.path === '/settings' }" :aria-label="t('nav.settings')" :title="t('nav.settings')" @click="mobileMenuOpen = false">
+            <Settings :size="18" />
+          </RouterLink>
           <div class="search-shortcut" :title="t('app.search')">
             <Search :size="17" />
             <span>{{ t('app.search') }}</span>
@@ -211,9 +197,9 @@ onUnmounted(() => {
         <component :is="item.icon" :size="20" />
         <span>{{ item.label }}</span>
       </RouterLink>
-      <RouterLink to="/settings" class="mobile-tab" :class="{ active: route.path === '/settings' }">
-        <Settings :size="20" />
-        <span>{{ t('nav.settings') }}</span>
+      <RouterLink to="/rates" class="mobile-tab" :class="{ active: route.path === '/rates' }">
+        <ArrowRightLeft :size="20" />
+        <span>{{ t('nav.rates') }}</span>
       </RouterLink>
     </nav>
   </div>

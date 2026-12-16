@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, shell, safeStorage } = require('electron')
+const { app, BrowserWindow, ipcMain, shell, safeStorage, screen } = require('electron')
 const path = require('node:path')
 const crypto = require('node:crypto')
 const fs = require('node:fs')
@@ -563,10 +563,83 @@ function registerHandlers() {
   })
 }
 
+const WINDOW_STATE_KEY = 'windowState'
+const DEFAULT_WINDOW_STATE = { width: 1440, height: 940 }
+
+function getAppMetaValue(key) {
+  try {
+    return db.prepare('SELECT value FROM app_meta WHERE key = ?').get(key)?.value ?? null
+  } catch {
+    return null
+  }
+}
+
+function setAppMetaValue(key, value) {
+  db.prepare('INSERT INTO app_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').run(key, value)
+}
+
+function isVisibleWindowState(state) {
+  return screen.getAllDisplays().some((display) => {
+    const area = display.workArea
+    return (
+      state.x < area.x + area.width - 80 &&
+      state.x + state.width > area.x + 80 &&
+      state.y < area.y + area.height - 80 &&
+      state.y + state.height > area.y + 80
+    )
+  })
+}
+
+function loadWindowState() {
+  const raw = getAppMetaValue(WINDOW_STATE_KEY)
+  if (!raw) return { ...DEFAULT_WINDOW_STATE }
+  try {
+    const parsed = JSON.parse(raw)
+    const width = Number.isInteger(parsed?.width) ? parsed.width : DEFAULT_WINDOW_STATE.width
+    const height = Number.isInteger(parsed?.height) ? parsed.height : DEFAULT_WINDOW_STATE.height
+    const state = {
+      width: Math.max(920, Math.min(width, 4000)),
+      height: Math.max(640, Math.min(height, 2400)),
+    }
+    if (Number.isInteger(parsed?.x) && Number.isInteger(parsed?.y)) {
+      state.x = parsed.x
+      state.y = parsed.y
+    }
+    if (parsed?.isMaximized === true) state.isMaximized = true
+    if (state.x !== undefined && state.y !== undefined && !isVisibleWindowState(state)) {
+      delete state.x
+      delete state.y
+    }
+    return state
+  } catch {
+    return { ...DEFAULT_WINDOW_STATE }
+  }
+}
+
+function saveWindowState(win) {
+  if (!win || win.isDestroyed()) return
+  const bounds = win.isMaximized() ? win.getNormalBounds() : win.getBounds()
+  const state = {
+    x: bounds.x,
+    y: bounds.y,
+    width: bounds.width,
+    height: bounds.height,
+    isMaximized: win.isMaximized(),
+  }
+  setAppMetaValue(WINDOW_STATE_KEY, JSON.stringify(state))
+}
+
 function createWindow() {
+  const windowState = loadWindowState()
   const win = new BrowserWindow({
-    width: 1440, height: 940, minWidth: 920, minHeight: 640,
-    title: 'Coin Keeper', backgroundColor: '#f7f8fc',
+    width: windowState.width,
+    height: windowState.height,
+    x: windowState.x,
+    y: windowState.y,
+    minWidth: 920,
+    minHeight: 640,
+    title: 'Coin Keeper',
+    backgroundColor: '#f7f8fc',
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
@@ -574,6 +647,27 @@ function createWindow() {
       sandbox: true
     }
   })
+
+  if (windowState.isMaximized) win.maximize()
+
+  let saveTimer = null
+  const scheduleSave = () => {
+    if (saveTimer) clearTimeout(saveTimer)
+    saveTimer = setTimeout(() => {
+      saveTimer = null
+      saveWindowState(win)
+    }, 250)
+  }
+
+  win.on('resize', scheduleSave)
+  win.on('move', scheduleSave)
+  win.on('maximize', scheduleSave)
+  win.on('unmaximize', scheduleSave)
+  win.on('close', () => {
+    if (saveTimer) clearTimeout(saveTimer)
+    saveWindowState(win)
+  })
+
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (url.startsWith('https://')) shell.openExternal(url)
     return { action: 'deny' }
