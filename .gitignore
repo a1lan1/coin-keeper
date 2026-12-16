@@ -1,0 +1,23 @@
+node_modules/
+dist/
+release/
+.DS_Store
+.env
+.env.local
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+coverage/
+release-app/
+
+# Local environment and generated package manager state
+.env.*
+!.env.example
+.yarn/*
+!.yarn/releases/
+!.yarn/plugins/
+*.log
+.DS_Store?
+.DS_Store
+**/.DS_Store
+*.tsbuildinfo

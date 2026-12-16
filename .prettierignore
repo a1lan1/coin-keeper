@@ -1,0 +1,8 @@
+node_modules
+.yarn
+.git
+coverage
+dist
+release
+release-app
+yarn.lock

@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Verify lockfile is committed
+        run: |
+          if [ ! -f yarn.lock ]; then
+            echo "yarn.lock is missing. Run yarn install with Yarn 4.18.1 and commit the lockfile first."
+            exit 1
+          fi
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: yarn
+
+      - name: Enable Corepack
+        run: corepack enable
+
+      - name: Verify Yarn version
+        run: test "$(yarn --version)" = "4.18.1"
+
+      - name: Install dependencies
+        run: yarn install --immutable
+
+      - name: Lint
+        run: yarn lint
+
+      - name: Typecheck domain and application core
+        run: yarn typecheck:core
+
+      - name: Typecheck application
+        run: yarn typecheck
+
+      - name: Unit tests
+        run: yarn test
+
+      - name: Web production build
+        run: yarn build
+
+      - name: Electron syntax check
+        run: node --check electron/main.cjs && node --check electron/preload.cjs && node --check electron/validation.cjs && node --check scripts/prepare-desktop.cjs
