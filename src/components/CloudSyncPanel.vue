@@ -3,8 +3,10 @@ import { onMounted, onUnmounted, ref } from 'vue'
 import { AlertCircle, CheckCircle, Cloud, LoaderCircle, LogIn, LogOut, RefreshCw, ShieldCheck } from '@lucide/vue'
 import { getSyncService } from '@/lib/sync'
 import { useFinanceStore } from '@/stores/finance'
+import { useI18n } from '@/i18n'
 
 const finance = useFinanceStore()
+const { t } = useI18n()
 const service = getSyncService()
 const email = ref('')
 const password = ref('')
@@ -30,7 +32,7 @@ onMounted(async () => {
       userEmail.value = session?.user.email ?? null
     })
   } catch (cause) {
-    error.value = cause instanceof Error ? cause.message : 'Could not restore the cloud session.'
+    error.value = cause instanceof Error ? cause.message : t('sync.sessionRestoreFailed')
   }
 })
 
@@ -46,7 +48,7 @@ async function authenticate() {
     if (createAccount.value) {
       const result = await service.signUp(email.value, password.value)
       if (!result.session) {
-        authNotice.value = 'Check your email to confirm the account, then sign in here.'
+        authNotice.value = t('sync.confirmEmail')
         password.value = ''
         return
       }
@@ -58,7 +60,7 @@ async function authenticate() {
     password.value = ''
     await synchronize()
   } catch (cause) {
-    error.value = cause instanceof Error ? cause.message : 'Authentication failed.'
+    error.value = cause instanceof Error ? cause.message : t('sync.authFailed')
   } finally {
     busy.value = false
   }
@@ -72,20 +74,18 @@ async function synchronize(replaceLocalWithRemote = false) {
   try {
     let result = await service.syncNow({ replaceLocalWithRemote })
     if (result.requiresRemoteRestore) {
-      const confirmed = window.confirm(
-        `A cloud workspace named “${result.remoteWorkspaceName ?? 'My finances'}” already exists. Replace this device's local workspace with that cloud copy? Export a backup first if you need to keep the current local data.`,
-      )
+      const confirmed = window.confirm(t('sync.replaceConfirm', { name: result.remoteWorkspaceName ?? 'My finances' }))
       if (!confirmed) {
-        message.value = 'Cloud sync was not started. Your local workspace is unchanged.'
+        message.value = t('sync.notStarted')
         return
       }
       result = await service.syncNow({ replaceLocalWithRemote: true })
     }
     await finance.refresh()
-    message.value = `Sync complete · ${result.pushed} uploaded · ${result.pulled} downloaded · ${result.failed} failed`
-    if (result.failed > 0) error.value = 'Some changes could not be uploaded. Your local versions are retained and protected from being overwritten by cloud updates. Export a backup, then use Restore cloud copy only if you intend to replace this entire device workspace.'
+    message.value = t('sync.syncComplete', { pushed: result.pushed, pulled: result.pulled, failed: result.failed })
+    if (result.failed > 0) error.value = t('sync.syncFailedSome')
   } catch (cause) {
-    error.value = cause instanceof Error ? cause.message : 'Synchronization failed.'
+    error.value = cause instanceof Error ? cause.message : t('sync.syncFailed')
   } finally {
     busy.value = false
   }
@@ -93,9 +93,7 @@ async function synchronize(replaceLocalWithRemote = false) {
 
 async function restoreCloudCopy() {
   if (!service) return
-  const confirmed = window.confirm(
-    'Replace this device’s entire local workspace with the latest cloud copy? Unsynced local changes will be discarded. Export a JSON backup first if you need to keep them.',
-  )
+  const confirmed = window.confirm(t('sync.restoreConfirm'))
   if (!confirmed) return
 
   busy.value = true
@@ -104,9 +102,9 @@ async function restoreCloudCopy() {
   try {
     await service.restoreCloudCopy()
     await finance.refresh()
-    message.value = 'Cloud copy restored. This device now matches the selected cloud workspace.'
+    message.value = t('sync.restored')
   } catch (cause) {
-    error.value = cause instanceof Error ? cause.message : 'Could not restore the cloud workspace.'
+    error.value = cause instanceof Error ? cause.message : t('sync.restoreFailed')
   } finally {
     busy.value = false
   }
@@ -120,9 +118,9 @@ async function signOut() {
   try {
     await service.signOut()
     userEmail.value = null
-    message.value = 'Signed out. Your local financial data remains on this device.'
+    message.value = t('sync.signedOut')
   } catch (cause) {
-    error.value = cause instanceof Error ? cause.message : 'Could not sign out.'
+    error.value = cause instanceof Error ? cause.message : t('sync.signOutFailed')
   } finally {
     busy.value = false
   }
@@ -133,40 +131,40 @@ async function signOut() {
   <section class="card settings-card cloud-sync-panel">
     <div class="settings-section-heading">
       <div class="settings-section-icon cloud-settings-icon"><Cloud :size="19" /></div>
-      <div><h2>Cloud sync</h2><p>Connect your devices without making the cloud required for daily use.</p></div>
+      <div><h2>{{ t('sync.title') }}</h2><p>{{ t('sync.copy') }}</p></div>
     </div>
 
     <div v-if="!service" class="sync-config-notice">
       <AlertCircle :size="18" />
-      <div><strong>Supabase is not configured</strong><p>Copy <code>.env.example</code> to <code>.env.local</code>, then add your project URL and publishable/anon key. Never use a service-role key in the app.</p></div>
+      <div><strong>{{ t('sync.notConfigured') }}</strong><p>{{ t('sync.notConfiguredCopy') }}</p></div>
     </div>
 
     <template v-else>
       <div v-if="userEmail" class="sync-account-row">
         <div class="sync-account-icon"><ShieldCheck :size="18" /></div>
-        <div class="sync-account-info"><strong>{{ userEmail }}</strong><span>Authenticated · local data remains available offline</span></div>
-        <button class="button button-quiet" :disabled="busy" @click="signOut"><LogOut :size="15" /> Sign out</button>
+        <div class="sync-account-info"><strong>{{ userEmail }}</strong><span>{{ t('sync.signedInAs') }}</span></div>
+        <button class="button button-quiet" :disabled="busy" @click="signOut"><LogOut :size="15" /> {{ t('sync.signOut') }}</button>
       </div>
 
       <form v-else class="sync-auth-form" @submit.prevent="authenticate">
         <div class="sync-mode-switch">
-          <button type="button" :class="{ selected: !createAccount }" @click="createAccount = false">Sign in</button>
-          <button type="button" :class="{ selected: createAccount }" @click="createAccount = true">Create account</button>
+          <button type="button" :class="{ selected: !createAccount }" @click="createAccount = false">{{ t('sync.signIn') }}</button>
+          <button type="button" :class="{ selected: createAccount }" @click="createAccount = true">{{ t('sync.createAccount') }}</button>
         </div>
-        <label class="field"><span>Email</span><input v-model.trim="email" autocomplete="email" type="email" required maxlength="254" placeholder="you@example.com" /></label>
-        <label class="field"><span>Password</span><input v-model="password" :autocomplete="createAccount ? 'new-password' : 'current-password'" type="password" required minlength="8" maxlength="128" placeholder="At least 8 characters" /></label>
+        <label class="field"><span>{{ t('sync.email') }}</span><input v-model.trim="email" autocomplete="email" type="email" required maxlength="254" placeholder="you@example.com" /></label>
+        <label class="field"><span>{{ t('sync.password') }}</span><input v-model="password" :autocomplete="createAccount ? 'new-password' : 'current-password'" type="password" required minlength="8" maxlength="128" :placeholder="t('sync.passwordHint')" /></label>
         <button class="button button-primary" type="submit" :disabled="busy || !email || password.length < 8">
           <LoaderCircle v-if="busy" class="spin" :size="16" />
           <LogIn v-else :size="16" />
-          {{ busy ? 'Please wait…' : createAccount ? 'Create account' : 'Sign in & sync' }}
+          {{ busy ? t('sync.pleaseWait') : createAccount ? t('sync.createAction') : t('sync.signInAction') }}
         </button>
       </form>
 
       <div v-if="userEmail" class="sync-actions-row">
-        <div><strong>Cloud workspace</strong><span>Upload pending changes and download updates from your other devices.</span></div>
+        <div><strong>{{ t('sync.workspace') }}</strong><span>{{ t('sync.workspaceCopy') }}</span></div>
         <div class="sync-action-buttons">
-          <button class="button button-quiet" :disabled="busy" @click="restoreCloudCopy">Restore cloud copy</button>
-          <button class="button button-primary" :disabled="busy" @click="synchronize()"><LoaderCircle v-if="busy" class="spin" :size="16" /><RefreshCw v-else :size="16" /> Sync now</button>
+          <button class="button button-quiet" :disabled="busy" @click="restoreCloudCopy">{{ t('sync.restore') }}</button>
+          <button class="button button-primary" :disabled="busy" @click="synchronize()"><LoaderCircle v-if="busy" class="spin" :size="16" /><RefreshCw v-else :size="16" /> {{ t('sync.syncNow') }}</button>
         </div>
       </div>
     </template>
@@ -174,6 +172,6 @@ async function signOut() {
     <p v-if="authNotice" class="sync-inline-notice"><CheckCircle :size="15" /> {{ authNotice }}</p>
     <p v-if="message" class="success-message"><CheckCircle :size="15" /> {{ message }}</p>
     <p v-if="error" class="form-error" role="alert"><AlertCircle :size="15" /> {{ error }}</p>
-    <div class="sync-privacy-note"><ShieldCheck :size="15" /><span>Only your authenticated account can access its workspace. Cloud writes use PostgreSQL RPC validation and Row Level Security. The app never contains a Supabase service-role key.</span></div>
+    <div class="sync-privacy-note"><ShieldCheck :size="15" /><span>{{ t('sync.privacy') }}</span></div>
   </section>
 </template>

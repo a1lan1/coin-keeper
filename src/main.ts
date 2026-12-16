@@ -3,8 +3,11 @@ import { createPinia } from 'pinia'
 import App from './App.vue'
 import router from './router'
 import './styles.css'
+import { applyTheme, getStoredTheme } from './lib/theme'
 import { useFinanceStore } from './stores/finance'
 import { startSyncLifecycle } from './lib/sync-lifecycle'
+
+applyTheme(getStoredTheme())
 
 const app = createApp(App)
 app.use(createPinia())

@@ -3,9 +3,11 @@ import { computed, ref } from 'vue'
 import { Search, SlidersHorizontal, ArrowDownLeft, ArrowUpRight, ArrowLeftRight, Plus, X, Download } from '@lucide/vue'
 import { formatMoney, minorToDecimalString } from '@domain'
 import { useFinanceStore } from '@/stores/finance'
+import { useI18n } from '@/i18n'
 
 const emit = defineEmits<{ addTransaction: [] }>()
 const finance = useFinanceStore()
+const { t, intlLocale, locale } = useI18n()
 const search = ref('')
 const typeFilter = ref('all')
 const accountFilter = ref('all')
@@ -27,16 +29,16 @@ const filtered = computed(() => {
 const groups = computed(() => {
   const map = new Map<string, typeof filtered.value>()
   filtered.value.forEach((item) => {
-    const key = new Date(item.occurredAt).toLocaleDateString('en-IE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+    const key = new Date(item.occurredAt).toLocaleDateString(intlLocale.value, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
     if (!map.has(key)) map.set(key, [])
     map.get(key)!.push(item)
   })
   return [...map.entries()]
 })
-function accountName(id: string) { return finance.accounts.find((account) => account.id === id)?.name ?? 'Account' }
-function categoryName(id: string) { return finance.categoryById(id)?.name ?? 'Uncategorised' }
+function accountName(id: string) { return finance.accounts.find((account) => account.id === id)?.name ?? (locale.value === 'ru' ? 'Счёт' : 'Account') }
+function categoryName(id: string) { return finance.categoryById(id)?.name ?? (locale.value === 'ru' ? 'Без категории' : 'Uncategorised') }
 function amount(item: (typeof filtered.value)[number]) {
-  const formatted = formatMoney(item.amountMinor, item.currency, finance.workspace?.locale ?? 'en-IE')
+  const formatted = formatMoney(item.amountMinor, item.currency, intlLocale.value)
   return item.type === 'expense' ? `−${formatted}` : item.type === 'income' ? `+${formatted}` : formatted
 }
 function exportCsv() {
@@ -53,12 +55,12 @@ function clearFilters() { typeFilter.value = 'all'; accountFilter.value = 'all';
 </script>
 
 <template>
-  <div class="page-heading"><div><div class="eyebrow">YOUR MONEY, MOVING</div><h1>Transactions</h1><p>Every inflow, outflow and transfer, all in one place.</p></div><button class="button button-primary" @click="emit('addTransaction')"><Plus :size="17" /> Add transaction</button></div>
+  <div class="page-heading"><div><div class="eyebrow">{{ t('transactions.title').toUpperCase() }}</div><h1>{{ t('transactions.title') }}</h1><p>{{ t('transactions.subtitle') }}</p></div><button class="button button-primary" @click="emit('addTransaction')"><Plus :size="17" /> {{ t('app.addTransaction') }}</button></div>
   <section class="card transaction-page-card">
-    <div class="transaction-toolbar"><div class="search-field"><Search :size="17" /><input v-model="search" type="search" placeholder="Search description or merchant…" aria-label="Search transactions" /></div><button class="button button-outline" :class="{ 'filter-active': typeFilter !== 'all' || accountFilter !== 'all' || periodFilter !== 'all' }" @click="showFilters = !showFilters"><SlidersHorizontal :size="16" /> Filters</button><button class="icon-button export-button" aria-label="Export filtered transactions to CSV" title="Export CSV" @click="exportCsv"><Download :size="17" /></button></div>
-    <div v-if="showFilters" class="filter-panel"><label class="field compact-field"><span>Type</span><select v-model="typeFilter"><option value="all">All types</option><option value="expense">Expenses</option><option value="income">Income</option><option value="transfer">Transfers</option><option value="adjustment">Adjustments</option></select></label><label class="field compact-field"><span>Account</span><select v-model="accountFilter"><option value="all">All accounts</option><option v-for="account in finance.accounts" :key="account.id" :value="account.id">{{ account.name }}</option></select></label><label class="field compact-field"><span>Period</span><select v-model="periodFilter"><option value="all">All time</option><option value="month">This month</option><option value="last-month">Last month</option></select></label><button class="text-button clear-filter" @click="clearFilters"><X :size="14" /> Clear</button></div>
-    <div class="transaction-list-heading"><span>{{ filtered.length }} {{ filtered.length === 1 ? 'transaction' : 'transactions' }}</span><span>Newest first</span></div>
-    <div v-if="filtered.length" class="grouped-transactions"><section v-for="group in groups" :key="group[0]" class="transaction-date-group"><h3>{{ group[0] }}</h3><div v-for="item in group[1]" :key="item.id" class="transaction-item"><div class="transaction-icon" :class="`${item.type}-tint`"><ArrowUpRight v-if="item.type === 'expense'" :size="18"/><ArrowDownLeft v-else-if="item.type === 'income'" :size="18"/><ArrowLeftRight v-else :size="18"/></div><div class="transaction-main"><strong>{{ item.description }}</strong><span>{{ item.splits.length ? item.splits.map((split) => categoryName(split.categoryId)).join(' · ') : item.type === 'transfer' ? `${accountName(item.legs[0]?.accountId ?? '')} → ${accountName(item.legs[1]?.accountId ?? '')}` : 'Balance adjustment' }}<i v-if="item.merchant"> · {{ item.merchant }}</i></span></div><div class="transaction-account">{{ accountName(item.legs[0]?.accountId ?? '') }}</div><div class="transaction-value" :class="`${item.type}-amount`">{{ amount(item) }}</div><span class="local-state" title="Saved on this device"><i></i>Local</span></div></section></div>
-    <div v-else class="empty-state large-empty"><div class="empty-icon"><Search :size="23" /></div><h3>{{ finance.transactions.length ? 'No matching transactions' : 'No transactions yet' }}</h3><p>{{ finance.transactions.length ? 'Try another search or clear the filters.' : 'Your transaction history starts with one small step.' }}</p><button v-if="!finance.transactions.length" class="button button-primary" @click="emit('addTransaction')"><Plus :size="16" /> Add your first transaction</button><button v-else class="button button-soft" @click="clearFilters">Clear filters</button></div>
+    <div class="transaction-toolbar"><div class="search-field"><Search :size="17" /><input v-model="search" type="search" :placeholder="t('transactions.searchPlaceholder')" :aria-label="t('transactions.searchPlaceholder')" /></div><button class="button button-outline" :class="{ 'filter-active': typeFilter !== 'all' || accountFilter !== 'all' || periodFilter !== 'all' }" @click="showFilters = !showFilters"><SlidersHorizontal :size="16" /> {{ t('transactions.filters') }}</button><button class="icon-button export-button" aria-label="Export filtered transactions to CSV" :title="t('transactions.exportCsv')" @click="exportCsv"><Download :size="17" /></button></div>
+    <div v-if="showFilters" class="filter-panel"><label class="field compact-field"><span>{{ t('common.type') }}</span><select v-model="typeFilter"><option value="all">{{ t('transactions.allTypes') }}</option><option value="expense">{{ t('txForm.expense') }}</option><option value="income">{{ t('txForm.income') }}</option><option value="transfer">{{ t('txForm.transfer') }}</option><option value="adjustment">{{ locale === 'ru' ? 'Корректировка' : 'Adjustment' }}</option></select></label><label class="field compact-field"><span>{{ t('common.account') }}</span><select v-model="accountFilter"><option value="all">{{ t('transactions.allAccounts') }}</option><option v-for="account in finance.accounts" :key="account.id" :value="account.id">{{ account.name }}</option></select></label><label class="field compact-field"><span>{{ t('common.date') }}</span><select v-model="periodFilter"><option value="all">{{ t('transactions.anyTime') }}</option><option value="month">{{ t('transactions.thisMonth') }}</option><option value="last-month">{{ locale === 'ru' ? 'Прошлый месяц' : 'Last month' }}</option></select></label><button class="text-button clear-filter" @click="clearFilters"><X :size="14" /> {{ t('transactions.clearFilters') }}</button></div>
+    <div class="transaction-list-heading"><span>{{ t('transactions.showing', { shown: filtered.length, total: finance.transactions.length }) }}</span><span></span></div>
+    <div v-if="filtered.length" class="grouped-transactions"><section v-for="group in groups" :key="group[0]" class="transaction-date-group"><h3>{{ group[0] }}</h3><div v-for="item in group[1]" :key="item.id" class="transaction-item"><div class="transaction-icon" :class="`${item.type}-tint`"><ArrowUpRight v-if="item.type === 'expense'" :size="18"/><ArrowDownLeft v-else-if="item.type === 'income'" :size="18"/><ArrowLeftRight v-else :size="18"/></div><div class="transaction-main"><strong>{{ item.description }}</strong><span>{{ item.splits.length ? item.splits.map((split) => categoryName(split.categoryId)).join(' · ') : item.type === 'transfer' ? `${accountName(item.legs[0]?.accountId ?? '')} → ${accountName(item.legs[1]?.accountId ?? '')}` : (locale === 'ru' ? 'Корректировка баланса' : 'Balance adjustment') }}<i v-if="item.merchant"> · {{ item.merchant }}</i></span></div><div class="transaction-account">{{ accountName(item.legs[0]?.accountId ?? '') }}</div><div class="transaction-value" :class="`${item.type}-amount`">{{ amount(item) }}</div><span class="local-state" title="Saved on this device"><i></i>{{ t('common.local') }}</span></div></section></div>
+    <div v-else class="empty-state large-empty"><div class="empty-icon"><Search :size="23" /></div><h3>{{ finance.transactions.length ? t('transactions.noMatch') : t('transactions.noTransactions') }}</h3><p>{{ finance.transactions.length ? t('transactions.noMatchCopy') : t('transactions.noTransactionsCopy') }}</p><button v-if="!finance.transactions.length" class="button button-primary" @click="emit('addTransaction')"><Plus :size="16" /> {{ t('app.addTransaction') }}</button><button v-else class="button button-soft" @click="clearFilters">{{ t('transactions.clearFilters') }}</button></div>
   </section>
 </template>

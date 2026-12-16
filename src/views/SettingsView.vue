@@ -1,80 +1,220 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
-import { Download, Upload, ShieldCheck, Database, Moon, Sun, Monitor, Trash2, CheckCircle, FileJson, FileSpreadsheet, LockKeyhole, Info } from '@lucide/vue'
+import { Download, Upload, ShieldCheck, Database, Moon, Sun, Monitor, Trash2, CheckCircle, FileJson, FileSpreadsheet, LockKeyhole, Info, Languages, Coins } from '@lucide/vue'
 import CloudSyncPanel from '@/components/CloudSyncPanel.vue'
 import BrandMark from '@/components/BrandMark.vue'
-import { minorToDecimalString } from '@domain'
+import { minorToDecimalString, type CurrencyCode } from '@domain'
 import { useFinanceStore } from '@/stores/finance'
+import { useI18n } from '@/i18n'
+import { applyTheme, getStoredTheme, type ThemePreference } from '@/lib/theme'
 
 const finance = useFinanceStore()
+const { t, locale, setLocale, tm } = useI18n()
 const fileInput = ref<HTMLInputElement | null>(null)
 const importMessage = ref('')
 const importError = ref('')
-const theme = ref<'light' | 'dark' | 'system'>('light')
+const theme = ref<ThemePreference>(getStoredTheme())
+const selectedCurrency = ref<CurrencyCode>('EUR')
 const storageName = computed(() => window.financeDesktop ? 'SQLite · On this Mac' : 'IndexedDB · This browser')
-const THEME_KEY = 'coin-keeper-theme'
-const LEGACY_THEME_KEY = 'pf-theme'
-function applyTheme(value: 'light' | 'dark' | 'system') {
+
+function setTheme(value: ThemePreference) {
   theme.value = value
-  const dark = value === 'dark' || (value === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)
-  document.documentElement.classList.toggle('dark', dark)
-  localStorage.setItem(THEME_KEY, value)
+  applyTheme(value)
 }
 onMounted(() => {
-  const saved = localStorage.getItem(THEME_KEY) ?? localStorage.getItem(LEGACY_THEME_KEY)
-  if (saved === 'dark' || saved === 'system' || saved === 'light') applyTheme(saved)
+  theme.value = getStoredTheme()
+  selectedCurrency.value = (finance.workspace?.baseCurrency as CurrencyCode) ?? 'EUR'
 })
-function download(name: string, content: string, type: string) {
-  const blob = new Blob([content], { type }); const url = URL.createObjectURL(blob)
-  const link = document.createElement('a'); link.href = url; link.download = name; link.click()
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+
+function download(content: string, name: string, type: string) {
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(new Blob([content], { type }))
+  link.download = name
+  link.click()
+  URL.revokeObjectURL(link.href)
 }
-function exportJson() { download(`coin-keeper-backup-${new Date().toISOString().slice(0, 10)}.json`, finance.exportJson(), 'application/json') }
-function exportCsv() {
-  const rows = [['Date', 'Type', 'Description', 'Merchant', 'Currency', 'Amount', 'Account IDs', 'Category splits']]
-  finance.transactions.forEach((item) => rows.push([item.occurredAt, item.type, item.description, item.merchant ?? '', item.currency, minorToDecimalString(item.amountMinor, item.currency), item.legs.map((leg) => leg.accountId).join(';'), item.splits.map((split) => `${finance.categoryById(split.categoryId)?.name ?? split.categoryId}:${minorToDecimalString(split.amountMinor, item.currency)}`).join(';')]))
-  const encodeCell = (field: string) => {
-    // eslint-disable-next-line no-control-regex
-    const value = String(field).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '')
-    const safe = /^[\s]*[=+@-]/.test(value) ? `'${value}` : value
-    return `"${safe.replace(/"/g, '""')}"`
-  }
-  const csv = rows.map((row) => row.map(encodeCell).join(',')).join('\r\n')
-  download('coin-keeper-transactions.csv', csv, 'text/csv;charset=utf-8')
+
+async function exportJson() {
+  importMessage.value = ''
+  importError.value = ''
+  download(finance.exportJson(), `coin-keeper-backup-${new Date().toISOString().slice(0, 10)}.json`, 'application/json')
+  importMessage.value = t('settings.exportSuccess')
 }
-function chooseImport() { importMessage.value = ''; importError.value = ''; fileInput.value?.click() }
-async function importFile(event: Event) {
+
+async function exportCsv() {
+  const snapshot = finance.snapshot
+  if (!snapshot) return
+  const header = ['date', 'type', 'description', 'merchant', 'amount', 'currency', 'account', 'category']
+  const rows = snapshot.transactions.map((transaction) => {
+    const account = snapshot.accounts.find((item) => item.id === transaction.legs[0]?.accountId)
+    const category = snapshot.categories.find((item) => item.id === transaction.splits[0]?.categoryId)
+    return [transaction.occurredAt.slice(0, 10), transaction.type, transaction.description, transaction.merchant ?? '', minorToDecimalString(transaction.amountMinor, transaction.currency), transaction.currency, account?.name ?? '', category?.name ?? '']
+  })
+  const csv = [header, ...rows].map((row) => row.map((value) => `"${String(value).replace(/"/g, '""')}"`).join(',')).join('\n')
+  download(csv, `coin-keeper-transactions-${new Date().toISOString().slice(0, 10)}.csv`, 'text/csv;charset=utf-8;')
+}
+
+async function importJson(event: Event) {
+  importError.value = ''
+  importMessage.value = ''
   const file = (event.target as HTMLInputElement).files?.[0]
   if (!file) return
   try {
-    if (file.size > 25 * 1024 * 1024) throw new Error('Backup file is too large (maximum 25 MB).')
-    const content = await file.text()
-    if (!window.confirm('Importing this backup replaces the current local workspace. Export your current data first. Continue?')) return
-    await finance.importJson(content)
-    importMessage.value = 'Backup restored. Cloud sync was unlinked to protect the existing cloud workspace.'
-  } catch (error) { importError.value = error instanceof Error ? error.message : 'Could not import this file.' }
-  finally { if (fileInput.value) fileInput.value.value = '' }
+    await finance.importJson(await file.text())
+    importMessage.value = t('settings.importSuccess')
+  } catch (cause) {
+    importError.value = cause instanceof Error ? cause.message : t('settings.importFailed')
+  } finally {
+    (event.target as HTMLInputElement).value = ''
+  }
 }
-async function clearData() {
-  const confirmed = window.confirm('This will clear the local workspace and restore an empty starter workspace. Export a backup first. Continue?')
-  if (confirmed) await finance.clearLocalData()
+
+async function clearLocalData() {
+  if (!confirm(t('settings.clearDataCopy'))) return
+  await finance.clearLocalData()
+  importMessage.value = t('settings.cleared')
+}
+
+async function saveCurrency() {
+  importError.value = ''
+  importMessage.value = ''
+  try {
+    await finance.updateBaseCurrency(selectedCurrency.value)
+    importMessage.value = t('settings.currencySaved')
+  } catch (cause) {
+    importError.value = cause instanceof Error ? cause.message : t('settings.invalidCurrency')
+  }
 }
 </script>
 
 <template>
-  <div class="page-heading"><div><div class="eyebrow">MAKE IT YOURS</div><h1>Settings</h1><p>Your preferences, privacy and data controls.</p></div></div>
+  <section class="page-heading">
+    <div>
+      <div class="eyebrow"><span>{{ t('settings.title').toUpperCase() }}</span></div>
+      <h1>{{ t('settings.title') }}</h1>
+      <p>{{ t('settings.subtitle') }}</p>
+    </div>
+  </section>
+
   <div class="settings-layout">
     <div class="settings-main-column">
-      <section class="card settings-card"><div class="settings-section-heading"><div class="settings-section-icon"><Sun :size="19" /></div><div><h2>Appearance</h2><p>Choose the look that feels right for you.</p></div></div><div class="theme-options"><button class="theme-option" :class="{ selected: theme === 'light' }" @click="applyTheme('light')"><span class="theme-preview light-preview"><i></i><i></i><i></i></span><strong><Sun :size="15" /> Light</strong></button><button class="theme-option" :class="{ selected: theme === 'dark' }" @click="applyTheme('dark')"><span class="theme-preview dark-preview"><i></i><i></i><i></i></span><strong><Moon :size="15" /> Dark</strong></button><button class="theme-option" :class="{ selected: theme === 'system' }" @click="applyTheme('system')"><span class="theme-preview system-preview"><i></i><i></i><i></i></span><strong><Monitor :size="15" /> System</strong></button></div></section>
+      <section class="card settings-card">
+        <div class="settings-section-heading">
+          <div class="settings-section-icon"><Sun :size="19" /></div>
+          <div><h2>{{ t('settings.appearance') }}</h2><p>{{ t('settings.appearanceCopy') }}</p></div>
+        </div>
+        <div class="theme-options">
+          <button class="theme-option" :class="{ selected: theme === 'light' }" @click="setTheme('light')">
+            <div class="theme-preview light-preview"><i></i><i></i><i></i></div>
+            <strong><Sun :size="14" /> {{ t('settings.light') }}</strong>
+          </button>
+          <button class="theme-option" :class="{ selected: theme === 'dark' }" @click="setTheme('dark')">
+            <div class="theme-preview dark-preview"><i></i><i></i><i></i></div>
+            <strong><Moon :size="14" /> {{ t('settings.dark') }}</strong>
+          </button>
+          <button class="theme-option" :class="{ selected: theme === 'system' }" @click="setTheme('system')">
+            <div class="theme-preview system-preview"><i></i><i></i><i></i></div>
+            <strong><Monitor :size="14" /> {{ t('settings.system') }}</strong>
+          </button>
+        </div>
+      </section>
 
-      <section class="card settings-card"><div class="settings-section-heading"><div class="settings-section-icon"><Database :size="19" /></div><div><h2>Data & backup</h2><p>Your financial data belongs to you. Take it with you anytime.</p></div></div><div class="data-location"><div class="data-location-icon"><LockKeyhole :size="18" /></div><div><strong>{{ storageName }}</strong><span>Private local storage · {{ finance.transactions.length }} transactions · {{ finance.accounts.length }} accounts</span></div><span class="local-badge"><i></i>Local</span></div><div class="settings-actions-list"><button class="settings-action" @click="exportJson"><span class="settings-action-icon json-icon"><FileJson :size="18" /></span><span><strong>Export full backup</strong><small>Workspace, accounts, categories, transactions and budgets</small></span><Download :size="17" /></button><button class="settings-action" @click="exportCsv"><span class="settings-action-icon csv-icon"><FileSpreadsheet :size="18" /></span><span><strong>Export transactions as CSV</strong><small>Compatible with spreadsheet applications</small></span><Download :size="17" /></button><button class="settings-action" @click="chooseImport"><span class="settings-action-icon import-icon"><Upload :size="18" /></span><span><strong>Restore from backup</strong><small>Replace this workspace using a version 1 JSON backup</small></span><Upload :size="17" /></button><input ref="fileInput" class="visually-hidden" type="file" accept="application/json,.json" @change="importFile" /></div><p v-if="importMessage" class="success-message"><CheckCircle :size="15" /> {{ importMessage }}</p><p v-if="importError" class="form-error">{{ importError }}</p></section>
+      <section class="card settings-card">
+        <div class="settings-section-heading">
+          <div class="settings-section-icon"><Languages :size="19" /></div>
+          <div><h2>{{ t('settings.language') }}</h2><p>{{ t('settings.languageCopy') }}</p></div>
+        </div>
+        <div class="theme-options">
+          <button class="theme-option" :class="{ selected: locale === 'en' }" @click="setLocale('en')">
+            <div class="locale-preview">EN</div>
+            <strong>English</strong>
+          </button>
+          <button class="theme-option" :class="{ selected: locale === 'ru' }" @click="setLocale('ru')">
+            <div class="locale-preview">RU</div>
+            <strong>Русский</strong>
+          </button>
+        </div>
+      </section>
 
-      <section class="card settings-card danger-zone"><div class="settings-section-heading"><div class="settings-section-icon danger-icon"><Trash2 :size="18" /></div><div><h2>Clear local workspace</h2><p>Remove locally stored finance data from this device.</p></div></div><div class="danger-action-row"><div><strong>Reset this workspace</strong><span>This cannot be undone. Export a backup before continuing.</span></div><button class="button button-danger-outline" @click="clearData">Clear local data</button></div></section>
+      <section class="card settings-card">
+        <div class="settings-section-heading">
+          <div class="settings-section-icon"><Coins :size="19" /></div>
+          <div><h2>{{ t('settings.currency') }}</h2><p>{{ t('settings.currencyCopy') }}</p></div>
+        </div>
+        <div class="currency-settings-row">
+          <select v-model="selectedCurrency" class="settings-select">
+            <option value="EUR">EUR — Euro</option>
+            <option value="USD">USD — US Dollar</option>
+            <option value="RUB">RUB — Russian Ruble</option>
+          </select>
+          <button class="button button-primary" type="button" @click="saveCurrency">{{ t('common.save') }}</button>
+        </div>
+      </section>
+
+      <section class="card settings-card">
+        <div class="settings-section-heading">
+          <div class="settings-section-icon"><Database :size="19" /></div>
+          <div><h2>{{ t('settings.data') }}</h2><p>{{ t('settings.dataCopy') }}</p></div>
+        </div>
+
+        <div class="data-location">
+          <div class="data-location-icon"><LockKeyhole :size="16" /></div>
+          <div><strong>{{ t('settings.localDatabase') }}</strong><span>{{ storageName }}</span></div>
+          <div class="local-badge"><i></i>{{ t('settings.localOnlyMode') }}</div>
+        </div>
+
+        <div class="settings-actions-list">
+          <button class="settings-action" @click="exportJson">
+            <span class="settings-action-icon json-icon"><FileJson :size="18" /></span>
+            <span><strong>{{ t('settings.exportJson') }}</strong><small>{{ t('settings.exportJsonCopy') }}</small></span>
+            <Download :size="17" />
+          </button>
+          <button class="settings-action" @click="exportCsv">
+            <span class="settings-action-icon csv-icon"><FileSpreadsheet :size="18" /></span>
+            <span><strong>{{ t('settings.exportCsv') }}</strong><small>{{ t('settings.exportCsvCopy') }}</small></span>
+            <Download :size="17" />
+          </button>
+          <button class="settings-action" @click="fileInput?.click()">
+            <span class="settings-action-icon import-icon"><Upload :size="18" /></span>
+            <span><strong>{{ t('settings.importJson') }}</strong><small>{{ t('settings.importJsonCopy') }}</small></span>
+            <Upload :size="17" />
+          </button>
+          <input ref="fileInput" type="file" accept="application/json,.json" class="visually-hidden" @change="importJson" />
+        </div>
+        <p v-if="importMessage" class="success-message"><CheckCircle :size="15" /> {{ importMessage }}</p>
+        <p v-if="importError" class="form-error" role="alert">{{ importError }}</p>
+      </section>
+
+      <section class="card settings-card danger-zone">
+        <div class="settings-section-heading">
+          <div class="settings-section-icon danger-icon"><ShieldCheck :size="19" /></div>
+          <div><h2>{{ t('settings.dangerZone') }}</h2><p>{{ t('settings.dangerZoneCopy') }}</p></div>
+        </div>
+        <div class="danger-action-row">
+          <div><strong>{{ t('settings.clearData') }}</strong><span>{{ t('settings.clearDataCopy') }}</span></div>
+          <button class="button button-danger-outline" @click="clearLocalData"><Trash2 :size="15" /> {{ t('settings.clearEverything') }}</button>
+        </div>
+      </section>
     </div>
 
-    <aside class="settings-side-column"><CloudSyncPanel />
-      <section class="card settings-card"><div class="settings-section-heading"><div class="settings-section-icon"><ShieldCheck :size="19" /></div><div><h2>Privacy</h2><p>Designed to keep your data close.</p></div></div><div class="privacy-list"><div><CheckCircle :size="16" /><span>No bank connection or payment access</span></div><div><CheckCircle :size="16" /><span>No financial data sent to analytics</span></div><div><CheckCircle :size="16" /><span>Cloud sync is opt-in and requires your own Supabase project configuration</span></div><div><CheckCircle :size="16" /><span>Export your data in an open format</span></div></div></section>
-      <section class="settings-about"><BrandMark class="brand-mark" /><div><strong>Coin Keeper</strong><span>Version 0.2.0 · Preview</span></div><Info :size="17" /></section>
-    </aside>
+    <div class="settings-side-column">
+      <CloudSyncPanel />
+
+      <section class="card settings-card">
+        <div class="settings-section-heading">
+          <div class="settings-section-icon"><ShieldCheck :size="19" /></div>
+          <div><h2>{{ t('settings.privacy') }}</h2><p>{{ t('settings.privacyCopy') }}</p></div>
+        </div>
+        <div class="privacy-list">
+          <div v-for="point in tm('settings.privacyPoints')" :key="point"><CheckCircle :size="16" /><span>{{ point }}</span></div>
+        </div>
+      </section>
+
+      <section class="settings-about">
+        <BrandMark class="brand-mark" />
+        <div><strong>Coin Keeper</strong><span>{{ t('settings.aboutVersion') }} · {{ t('app.localOnly') }}</span></div>
+        <Info :size="15" />
+      </section>
+    </div>
   </div>
 </template>

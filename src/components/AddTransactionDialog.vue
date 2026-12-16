@@ -4,10 +4,12 @@ import { Plus, Trash2, ArrowLeftRight, Calendar, ChevronDown, Layers } from '@lu
 import { parseAmount, type CurrencyCode, type TransactionType } from '@domain'
 import { useFinanceStore } from '@/stores/finance'
 import Modal from './Modal.vue'
+import { useI18n } from '@/i18n'
 
 const props = defineProps<{ modelValue: boolean }>()
 const emit = defineEmits<{ 'update:modelValue': [value: boolean] }>()
 const finance = useFinanceStore()
+const { t } = useI18n()
 const error = ref('')
 const splitMode = ref(false)
 const form = reactive({
@@ -18,7 +20,7 @@ const form = reactive({
 const categories = computed(() => finance.categories.filter((item) => item.kind === (form.type === 'income' ? 'income' : 'expense') && !item.isArchived))
 const selectedAccount = computed(() => finance.activeAccounts.find((item) => item.id === form.accountId))
 const currency = computed<CurrencyCode>(() => selectedAccount.value?.currency ?? finance.workspace?.baseCurrency ?? 'EUR')
-const amountStep = computed(() => currency.value === 'JPY' ? 1 : 0.01)
+const amountStep = computed(() => 0.01)
 const destinationAccounts = computed(() => finance.activeAccounts.filter((item) => item.id !== form.accountId && item.currency === currency.value))
 
 watch(() => props.modelValue, (open) => { if (open) reset() })
@@ -51,50 +53,50 @@ async function save() {
       splits
     })
     emit('update:modelValue', false)
-  } catch (cause) { error.value = cause instanceof Error ? cause.message : 'Something went wrong.' }
+  } catch (cause) { error.value = cause instanceof Error ? cause.message : t('errors.generic') }
 }
 </script>
 
 <template>
-  <Modal :open="modelValue" title="Add transaction" description="Record it now. It will be saved on this device." width="wide" @close="emit('update:modelValue', false)">
+  <Modal :open="modelValue"  :title="t('txForm.addTitle')" :description="t('txForm.addCopy')" width="wide" @close="emit('update:modelValue', false)">
     <form class="transaction-form" @submit.prevent="save">
       <div class="transaction-type-switch">
-        <button type="button" :class="{ selected: form.type === 'expense' }" @click="form.type = 'expense'">Expense</button>
-        <button type="button" :class="{ selected: form.type === 'income' }" @click="form.type = 'income'">Income</button>
-        <button type="button" :class="{ selected: form.type === 'transfer' }" @click="form.type = 'transfer'"><ArrowLeftRight :size="15" /> Transfer</button>
+        <button type="button" :class="{ selected: form.type === 'expense' }" @click="form.type = 'expense'">{{ t('txForm.expense') }}</button>
+        <button type="button" :class="{ selected: form.type === 'income' }" @click="form.type = 'income'">{{ t('txForm.income') }}</button>
+        <button type="button" :class="{ selected: form.type === 'transfer' }" @click="form.type = 'transfer'"><ArrowLeftRight :size="15" /> {{ t('txForm.transfer') }}</button>
       </div>
       <div class="amount-entry">
-        <label for="transaction-amount">Amount</label>
+        <label for="transaction-amount">{{ t('txForm.amount') }}</label>
         <div class="amount-input-wrap"><span>{{ currency }}</span><input id="transaction-amount" v-model="form.amount" type="number" min="0" :step="amountStep" inputmode="decimal" placeholder="0.00" required autofocus /></div>
-        <small>Enter the amount in {{ currency }}</small>
+        <small>{{ t('txForm.amountHint', { currency }) }}</small>
       </div>
       <div class="form-grid">
-        <label class="field"><span>{{ form.type === 'transfer' ? 'From account' : 'Account' }}</span>
+        <label class="field"><span>{{ form.type === 'transfer' ? t('txForm.fromAccount') : t('txForm.account') }}</span>
           <select v-model="form.accountId" required><option v-for="account in finance.activeAccounts" :key="account.id" :value="account.id">{{ account.name }} · {{ account.currency }}</option></select>
         </label>
-        <label v-if="form.type === 'transfer'" class="field"><span>To account</span>
-          <select v-model="form.destinationAccountId" required><option value="" disabled>Select account</option><option v-for="account in destinationAccounts" :key="account.id" :value="account.id">{{ account.name }}</option></select>
+        <label v-if="form.type === 'transfer'" class="field"><span>{{ t('txForm.toAccount') }}</span>
+          <select v-model="form.destinationAccountId" required><option value="" disabled>{{ t('txForm.selectAccount') }}</option><option v-for="account in destinationAccounts" :key="account.id" :value="account.id">{{ account.name }}</option></select>
         </label>
-        <label v-else class="field"><span>Category</span>
+        <label v-else class="field"><span>{{ t('txForm.category') }}</span>
           <select v-model="form.categoryId" required><option v-for="category in categories" :key="category.id" :value="category.id">{{ category.name }}</option></select>
         </label>
-        <label class="field"><span>Date</span><div class="input-with-icon"><Calendar :size="16" /><input v-model="form.date" type="date" required /></div></label>
-        <label class="field"><span>Description <em>Optional</em></span><input v-model="form.description" type="text" placeholder="What was it for?" maxlength="120" /></label>
-        <label class="field"><span>Merchant <em>Optional</em></span><input v-model="form.merchant" type="text" placeholder="Store or person" maxlength="80" /></label>
+        <label class="field"><span>{{ t('txForm.date') }}</span><div class="input-with-icon"><Calendar :size="16" /><input v-model="form.date" type="date" required /></div></label>
+        <label class="field"><span>{{ t('txForm.description') }} <em>{{ t('common.optional') }}</em></span><input v-model="form.description" type="text" :placeholder="t('txForm.descriptionPlaceholder')" maxlength="120" /></label>
+        <label class="field"><span>{{ t('txForm.merchant') }} <em>{{ t('common.optional') }}</em></span><input v-model="form.merchant" type="text" :placeholder="t('txForm.merchantPlaceholder')" maxlength="80" /></label>
       </div>
       <div v-if="form.type !== 'transfer'" class="split-area">
-        <button type="button" class="split-toggle" @click="splitMode = !splitMode"><Layers :size="16" /><span>{{ splitMode ? 'Use one category' : 'Split across categories' }}</span><ChevronDown :size="15" :class="{ rotated: splitMode }" /></button>
+        <button type="button" class="split-toggle" @click="splitMode = !splitMode"><Layers :size="16" /><span>{{ splitMode ? t('txForm.oneCategory') : t('txForm.split') }}</span><ChevronDown :size="15" :class="{ rotated: splitMode }" /></button>
         <div v-if="splitMode" class="split-editor">
           <div v-for="(item, index) in form.splits" :key="index" class="split-row">
-            <select v-model="item.categoryId" aria-label="Split category"><option value="">Choose category</option><option v-for="category in categories" :key="category.id" :value="category.id">{{ category.name }}</option></select>
-            <input v-model="item.amount" type="number" min="0" :step="amountStep" inputmode="decimal" placeholder="0.00" aria-label="Split amount" />
-            <button v-if="form.splits.length > 2" type="button" class="icon-button small-icon" aria-label="Remove split" @click="removeSplit(index)"><Trash2 :size="15" /></button>
+            <select v-model="item.categoryId" :aria-label="t('txForm.category')"><option value="">{{ t('txForm.chooseCategory') }}</option><option v-for="category in categories" :key="category.id" :value="category.id">{{ category.name }}</option></select>
+            <input v-model="item.amount" type="number" min="0" :step="amountStep" inputmode="decimal" placeholder="0.00" :aria-label="t('txForm.splitAmount')" />
+            <button v-if="form.splits.length > 2" type="button" class="icon-button small-icon" :aria-label="t('txForm.removeSplit')" @click="removeSplit(index)"><Trash2 :size="15" /></button>
           </div>
-          <div class="split-footer"><button type="button" class="text-button" @click="addSplit"><Plus :size="14" /> Add category</button><span>Split total must equal transaction amount</span></div>
+          <div class="split-footer"><button type="button" class="text-button" @click="addSplit"><Plus :size="14" /> {{ t('txForm.addCategory') }}</button><span>{{ t('txForm.splitHint') }}</span></div>
         </div>
       </div>
       <div v-if="error" class="form-error" role="alert">{{ error }}</div>
-      <div class="modal-actions"><button type="button" class="button button-quiet" @click="emit('update:modelValue', false)">Cancel</button><button type="submit" class="button button-primary" :disabled="finance.saving"><Plus :size="16" />{{ finance.saving ? 'Saving…' : 'Save transaction' }}</button></div>
+      <div class="modal-actions"><button type="button" class="button button-quiet" @click="emit('update:modelValue', false)">{{ t('common.cancel') }}</button><button type="submit" class="button button-primary" :disabled="finance.saving"><Plus :size="16" />{{ finance.saving ? t('txForm.saving') : t('txForm.save') }}</button></div>
     </form>
   </Modal>
 </template>

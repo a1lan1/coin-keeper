@@ -7,12 +7,12 @@ import AnalyticsView from '@/views/AnalyticsView.vue'
 import SettingsView from '@/views/SettingsView.vue'
 
 export const routes = [
-  { path: '/', name: 'overview', component: DashboardView, meta: { title: 'Overview' } },
-  { path: '/transactions', name: 'transactions', component: TransactionsView, meta: { title: 'Transactions' } },
-  { path: '/accounts', name: 'accounts', component: AccountsView, meta: { title: 'Accounts' } },
-  { path: '/budgets', name: 'budgets', component: BudgetsView, meta: { title: 'Budgets' } },
-  { path: '/analytics', name: 'analytics', component: AnalyticsView, meta: { title: 'Analytics' } },
-  { path: '/settings', name: 'settings', component: SettingsView, meta: { title: 'Settings' } }
+  { path: '/', name: 'overview', component: DashboardView, meta: { title: 'Overview', titleKey: 'nav.overview' } },
+  { path: '/transactions', name: 'transactions', component: TransactionsView, meta: { title: 'Transactions', titleKey: 'nav.transactions' } },
+  { path: '/accounts', name: 'accounts', component: AccountsView, meta: { title: 'Accounts', titleKey: 'nav.accounts' } },
+  { path: '/budgets', name: 'budgets', component: BudgetsView, meta: { title: 'Budgets', titleKey: 'nav.budgets' } },
+  { path: '/analytics', name: 'analytics', component: AnalyticsView, meta: { title: 'Analytics', titleKey: 'nav.analytics' } },
+  { path: '/settings', name: 'settings', component: SettingsView, meta: { title: 'Settings', titleKey: 'nav.settings' } }
 ]
 
 const router = createRouter({ history: createWebHashHistory(), routes })
