@@ -110,6 +110,10 @@ export class DexieFinanceStorage implements FinanceStorage {
     })
   }
 
+  async updateWorkspace(workspace: Workspace): Promise<void> {
+    await database.workspaces.put(workspace)
+  }
+
   async getPendingOutbox(limit = 50): Promise<OutboxMutation[]> {
     const now = Date.now()
     const items = await database.outbox.toArray()

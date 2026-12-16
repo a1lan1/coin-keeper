@@ -84,7 +84,7 @@ function snapshot(overrides = {}) {
       id: workspaceId,
       name: 'My finances',
       baseCurrency: 'EUR',
-      locale: 'en-IE',
+      locale: 'en-US',
       createdAt: now,
       schemaVersion: 1,
     },

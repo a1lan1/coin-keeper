@@ -5,6 +5,7 @@ contextBridge.exposeInMainWorld('financeDesktop', {
   saveTransaction: (transaction) => ipcRenderer.invoke('finance:save-transaction', transaction),
   saveAccount: (account) => ipcRenderer.invoke('finance:save-account', account),
   saveBudget: (budget) => ipcRenderer.invoke('finance:save-budget', budget),
+  updateWorkspace: (workspace) => ipcRenderer.invoke('finance:update-workspace', workspace),
   exportSnapshot: () => ipcRenderer.invoke('finance:export-snapshot'),
   importSnapshot: (snapshot, options) => ipcRenderer.invoke('finance:import-snapshot', snapshot, options),
   clearLocalData: () => ipcRenderer.invoke('finance:clear-local-data'),

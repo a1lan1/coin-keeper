@@ -10,7 +10,8 @@ export const DEFAULT_CATEGORIES: Category[] = defaultCategories.map((category) =
 
 export function createDefaultWorkspace(): Workspace {
   if (!globalThis.crypto?.randomUUID) throw new Error('Secure UUID generation is unavailable in this environment.')
-  return { id: globalThis.crypto.randomUUID(), name: 'My finances', baseCurrency: 'EUR', locale: 'en-IE', createdAt: new Date().toISOString(), schemaVersion: 1 }
+  const locale = typeof navigator !== 'undefined' && navigator.language?.toLowerCase().startsWith('ru') ? 'ru-RU' : 'en-US'
+  return { id: globalThis.crypto.randomUUID(), name: 'My finances', baseCurrency: 'EUR', locale, createdAt: new Date().toISOString(), schemaVersion: 1 }
 }
 
 export function createDefaultAccount(workspaceCurrency: Workspace['baseCurrency']): Account {

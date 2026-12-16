@@ -9,6 +9,10 @@ class DesktopFinanceStorage implements FinanceStorage {
   saveTransaction(value: Parameters<FinanceStorage['saveTransaction']>[0]) { return this.bridge.saveTransaction(value) }
   saveAccount(value: Parameters<FinanceStorage['saveAccount']>[0]) { return this.bridge.saveAccount(value) }
   saveBudget(value: Parameters<FinanceStorage['saveBudget']>[0]) { return this.bridge.saveBudget(value) }
+  async updateWorkspace(value: { id: string; name: string; baseCurrency: string; locale: string; createdAt: string; schemaVersion: number }) {
+    const bridge = this.bridge as unknown as { updateWorkspace: (workspace: typeof value) => Promise<void> }
+    return await bridge.updateWorkspace(value)
+  }
   exportSnapshot() { return this.bridge.exportSnapshot() }
   importSnapshot(value: Parameters<FinanceStorage['importSnapshot']>[0], options: Parameters<FinanceStorage['importSnapshot']>[1]) { return this.bridge.importSnapshot(value, options) }
   clearLocalData() { return this.bridge.clearLocalData() }

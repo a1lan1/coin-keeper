@@ -1,4 +1,4 @@
-export type CurrencyCode = 'EUR' | 'USD' | 'GBP' | 'JPY' | 'CHF' | 'CAD' | 'AUD'
+export type CurrencyCode = 'EUR' | 'USD' | 'RUB'
 export type AccountType = 'cash' | 'bank' | 'savings' | 'credit-card' | 'loan' | 'other'
 export type TransactionType = 'expense' | 'income' | 'transfer' | 'adjustment'
 export type CategoryKind = 'expense' | 'income'

@@ -298,6 +298,24 @@ function registerHandlers() {
     })
     write()
   })
+
+  ipcMain.handle('finance:update-workspace', (event, workspace) => {
+    assertTrustedSender(event)
+    if (!workspace || typeof workspace !== 'object') throw new Error('Invalid workspace payload.')
+    const supported = new Set(['EUR', 'USD', 'RUB', 'GBP', 'JPY', 'CHF', 'CAD', 'AUD'])
+    if (!supported.has(workspace.baseCurrency)) throw new Error('Unsupported base currency.')
+    const locale = typeof workspace.locale === 'string' && workspace.locale.trim() ? workspace.locale.slice(0, 40) : 'en-US'
+    const name = typeof workspace.name === 'string' && workspace.name.trim() ? workspace.name.trim().slice(0, 80) : 'My finances'
+    const current = loadSnapshot().workspace
+    const next = { ...current, name, baseCurrency: workspace.baseCurrency, locale }
+    db.prepare("INSERT INTO app_meta (key, value) VALUES ('workspace', ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").run(encode(next))
+    try {
+      db.prepare('UPDATE workspace SET name = ?, base_currency = ?, locale = ? WHERE id = 1').run(name, next.baseCurrency, locale)
+    } catch {
+      // Legacy/local table shape may differ; app_meta workspace is the source of truth for this shell.
+    }
+    return next
+  })
   ipcMain.handle('finance:get-pending-outbox', (event, limit = 50) => {
     assertTrustedSender(event)
     const now = new Date().toISOString()

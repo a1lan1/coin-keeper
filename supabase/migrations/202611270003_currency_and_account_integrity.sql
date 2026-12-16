@@ -6,27 +6,27 @@ begin
   if not exists (select 1 from pg_constraint where conname = 'workspaces_supported_base_currency' and conrelid = 'public.workspaces'::regclass) then
     alter table public.workspaces
       add constraint workspaces_supported_base_currency
-      check (base_currency in ('EUR','USD','GBP','JPY','CHF','CAD','AUD'));
+      check (base_currency in ('EUR','USD','RUB'));
   end if;
   if not exists (select 1 from pg_constraint where conname = 'accounts_supported_currency' and conrelid = 'public.accounts'::regclass) then
     alter table public.accounts
       add constraint accounts_supported_currency
-      check (currency in ('EUR','USD','GBP','JPY','CHF','CAD','AUD'));
+      check (currency in ('EUR','USD','RUB'));
   end if;
   if not exists (select 1 from pg_constraint where conname = 'finance_transactions_supported_currency' and conrelid = 'public.finance_transactions'::regclass) then
     alter table public.finance_transactions
       add constraint finance_transactions_supported_currency
-      check (currency in ('EUR','USD','GBP','JPY','CHF','CAD','AUD'));
+      check (currency in ('EUR','USD','RUB'));
   end if;
   if not exists (select 1 from pg_constraint where conname = 'transaction_legs_supported_currency' and conrelid = 'public.transaction_legs'::regclass) then
     alter table public.transaction_legs
       add constraint transaction_legs_supported_currency
-      check (currency in ('EUR','USD','GBP','JPY','CHF','CAD','AUD'));
+      check (currency in ('EUR','USD','RUB'));
   end if;
   if not exists (select 1 from pg_constraint where conname = 'budgets_supported_currency' and conrelid = 'public.budgets'::regclass) then
     alter table public.budgets
       add constraint budgets_supported_currency
-      check (currency in ('EUR','USD','GBP','JPY','CHF','CAD','AUD'));
+      check (currency in ('EUR','USD','RUB'));
   end if;
 end;
 $$;
@@ -50,7 +50,7 @@ declare
 begin
   if auth.uid() is null then raise exception 'Authentication required'; end if;
   if p_workspace_id is null then raise exception 'Workspace ID is required'; end if;
-  if p_base_currency not in ('EUR','USD','GBP','JPY','CHF','CAD','AUD') then raise exception 'Unsupported base currency'; end if;
+  if p_base_currency not in ('EUR','USD','RUB') then raise exception 'Unsupported base currency'; end if;
   if jsonb_typeof(coalesce(p_accounts, '[]'::jsonb)) <> 'array'
     or jsonb_typeof(coalesce(p_categories, '[]'::jsonb)) <> 'array' then
     raise exception 'Accounts and categories must be arrays';
@@ -88,7 +88,7 @@ begin
   end loop;
 
   for v_item in select value from jsonb_array_elements(coalesce(p_accounts, '[]'::jsonb)) loop
-    if v_item->>'currency' not in ('EUR','USD','GBP','JPY','CHF','CAD','AUD') then raise exception 'Unsupported account currency'; end if;
+    if v_item->>'currency' not in ('EUR','USD','RUB') then raise exception 'Unsupported account currency'; end if;
     if v_item->>'type' not in ('cash','bank','savings','credit-card','loan','other') then raise exception 'Invalid account type'; end if;
     if length(trim(coalesce(v_item->>'name', ''))) not between 1 and 80 then raise exception 'Invalid account name'; end if;
     insert into public.accounts(
@@ -134,7 +134,7 @@ begin
   -- Keep cursor assignment ordered by transaction commit within this workspace.
   perform 1 from public.workspaces where id = p_workspace_id for update;
   if not found then raise exception 'Workspace does not exist'; end if;
-  if p_payload->>'currency' not in ('EUR','USD','GBP','JPY','CHF','CAD','AUD') then raise exception 'Unsupported account currency'; end if;
+  if p_payload->>'currency' not in ('EUR','USD','RUB') then raise exception 'Unsupported account currency'; end if;
   if p_payload->>'type' not in ('cash','bank','savings','credit-card','loan','other') then raise exception 'Invalid account type'; end if;
   if length(trim(coalesce(p_payload->>'name',''))) not between 1 and 80 then raise exception 'Invalid account name'; end if;
 

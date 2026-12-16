@@ -17,6 +17,7 @@ export interface FinanceStorage {
   saveTransaction(transaction: TransactionAggregate): Promise<void>
   saveAccount(account: Account): Promise<void>
   saveBudget(budget: Budget): Promise<void>
+  updateWorkspace?(workspace: FinanceSnapshot['workspace']): Promise<void>
   exportSnapshot(): Promise<FinanceSnapshot>
   importSnapshot(
     snapshot: FinanceSnapshot,

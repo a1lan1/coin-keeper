@@ -3,14 +3,14 @@ import { defineStore } from 'pinia'
 import { calculateAccountBalance, monthKey, type Account, type AccountType, type Category, type CreateTransactionInput, type CurrencyCode, type FinanceSnapshot } from '@domain'
 import { CreateAccountUseCase, CreateTransactionUseCase, SaveBudgetUseCase, UpdateAccountUseCase, exportFinanceBackup, parseFinanceBackup } from '@application'
 import { getFinanceStorage } from '@/lib/storage'
-
-const currencyCodes: CurrencyCode[] = ['EUR', 'USD', 'GBP', 'JPY', 'CHF', 'CAD', 'AUD']
+import type { FinanceStorage } from '@storage-contracts'
 
 function notifyLocalWrite(): void {
   if (typeof window !== 'undefined') window.dispatchEvent(new Event('finance:local-write'))
 }
 
 export const useFinanceStore = defineStore('finance', () => {
+  const availableCurrencies: CurrencyCode[] = ['EUR', 'USD', 'RUB']
   const snapshot = ref<FinanceSnapshot | null>(null)
   const loading = ref(false)
   const saving = ref(false)
@@ -30,6 +30,10 @@ export const useFinanceStore = defineStore('finance', () => {
   const activeAccounts = computed(() => accounts.value.filter((account) => !account.isArchived))
   const todayMonth = computed(() => monthKey())
   const pendingSyncCount = computed(() => snapshot.value?.pendingSyncCount ?? 0)
+  const currencyCodes = computed(() => {
+    const used = [workspace.value?.baseCurrency, ...accounts.value.map((item) => item.currency)].filter(Boolean) as CurrencyCode[]
+    return Array.from(new Set([...availableCurrencies, ...used]))
+  })
 
   async function refresh() {
     snapshot.value = await storage.exportSnapshot()
@@ -116,10 +120,23 @@ export const useFinanceStore = defineStore('finance', () => {
     await refresh()
   }
 
+  async function updateBaseCurrency(currency: CurrencyCode) {
+    if (!snapshot.value) throw new Error('Workspace is not ready.')
+    if (!availableCurrencies.includes(currency)) throw new Error('Unsupported currency.')
+    const nextWorkspace = { ...snapshot.value.workspace, baseCurrency: currency }
+    const storageWithWorkspace = storage as FinanceStorage & { updateWorkspace?: (workspace: FinanceSnapshot['workspace']) => Promise<void> }
+    if (typeof storageWithWorkspace.updateWorkspace === 'function') {
+      await storageWithWorkspace.updateWorkspace(nextWorkspace)
+    } else {
+      await storage.importSnapshot({ ...snapshot.value, workspace: nextWorkspace }, { syncMetadata: null, queueForSync: false })
+    }
+    await refresh()
+  }
+
   return {
     snapshot, loading, saving, error, initialized, accounts, categories, transactions, budgets, workspace,
     activeAccounts, todayMonth, pendingSyncCount, currencyCodes, initialize, refresh,
     createTransaction: createTransactionAction, createAccount: createAccountAction, updateAccount: updateAccountAction,
-    createBudget: createBudgetAction, balanceForAccount, categoryById, exportJson, importJson, clearLocalData
+    createBudget: createBudgetAction, balanceForAccount, categoryById, exportJson, importJson, clearLocalData, updateBaseCurrency
   }
 })

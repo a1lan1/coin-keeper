@@ -1,7 +1,9 @@
 import type { CurrencyCode, Money } from './types'
 
 export const CURRENCY_EXPONENT: Record<CurrencyCode, number> = {
-  EUR: 2, USD: 2, GBP: 2, JPY: 0, CHF: 2, CAD: 2, AUD: 2
+  EUR: 2,
+  USD: 2,
+  RUB: 2,
 }
 
 /** PostgreSQL BIGINT limits; all persisted minor-unit values must fit this range. */
@@ -40,7 +42,7 @@ export function parseAmount(value: string, currency: CurrencyCode): bigint {
   return minor
 }
 
-export function formatMoney(minor: bigint, currency: CurrencyCode, locale = 'en-IE'): string {
+export function formatMoney(minor: bigint, currency: CurrencyCode, locale = 'en-US'): string {
   const exponent = getCurrencyExponent(currency)
   const negative = minor < 0n
   const absolute = negative ? -minor : minor
