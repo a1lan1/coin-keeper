@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="ck-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#7669F6" />
+      <stop offset="0.55" stop-color="#5B4BE8" />
+      <stop offset="1" stop-color="#3B2EA8" />
+    </linearGradient>
+    <linearGradient id="ck-coin" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFE08A" />
+      <stop offset="0.5" stop-color="#F5C154" />
+      <stop offset="1" stop-color="#D8912F" />
+    </linearGradient>
+    <linearGradient id="ck-coin-edge" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#E7A844" />
+      <stop offset="1" stop-color="#A9621F" />
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" rx="236" fill="url(#ck-bg)" />
+  <ellipse cx="512" cy="724" rx="252" ry="70" fill="#2E238A" opacity="0.32" />
+  <rect x="262" y="524" width="500" height="176" rx="88" fill="url(#ck-coin-edge)" />
+  <ellipse cx="512" cy="524" rx="250" ry="88" fill="#E5A33B" />
+  <rect x="262" y="404" width="500" height="176" rx="88" fill="url(#ck-coin-edge)" />
+  <ellipse cx="512" cy="404" rx="250" ry="88" fill="url(#ck-coin)" />
+  <ellipse cx="512" cy="404" rx="202" ry="64" fill="none" stroke="#FFF0BC" stroke-width="16" opacity="0.9" />
+  <path d="M512 438 L568 459 V518 C568 554 544 580 512 594 C480 580 456 554 456 518 V459 Z" fill="#FFFFFF" />
+  <path d="M484 518 L505 540 L541 497" fill="none" stroke="#4B3ECB" stroke-width="22" stroke-linecap="round" stroke-linejoin="round" />
+</svg>
