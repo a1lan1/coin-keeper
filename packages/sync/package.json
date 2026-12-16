@@ -1,0 +1,14 @@
+{
+  "name": "@coin-keeper/sync",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@coin-keeper/domain": "workspace:*",
+    "@coin-keeper/storage-contracts": "workspace:*",
+    "@supabase/supabase-js": "^2.119.2"
+  }
+}

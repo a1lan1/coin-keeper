@@ -1,0 +1,122 @@
+[
+  {
+    "id": "10000000-0000-4000-8000-000000000001",
+    "name": "Housing",
+    "kind": "expense",
+    "icon": "house",
+    "color": "#8b7cf6",
+    "parentId": null,
+    "isArchived": false,
+    "sortOrder": 1
+  },
+  {
+    "id": "10000000-0000-4000-8000-000000000002",
+    "name": "Groceries",
+    "kind": "expense",
+    "icon": "shopping-cart",
+    "color": "#34a878",
+    "parentId": null,
+    "isArchived": false,
+    "sortOrder": 2
+  },
+  {
+    "id": "10000000-0000-4000-8000-000000000003",
+    "name": "Dining out",
+    "kind": "expense",
+    "icon": "utensils",
+    "color": "#efa65a",
+    "parentId": null,
+    "isArchived": false,
+    "sortOrder": 3
+  },
+  {
+    "id": "10000000-0000-4000-8000-000000000004",
+    "name": "Transport",
+    "kind": "expense",
+    "icon": "car",
+    "color": "#5d91e8",
+    "parentId": null,
+    "isArchived": false,
+    "sortOrder": 4
+  },
+  {
+    "id": "10000000-0000-4000-8000-000000000005",
+    "name": "Shopping",
+    "kind": "expense",
+    "icon": "shopping-bag",
+    "color": "#d887ba",
+    "parentId": null,
+    "isArchived": false,
+    "sortOrder": 5
+  },
+  {
+    "id": "10000000-0000-4000-8000-000000000006",
+    "name": "Lifestyle",
+    "kind": "expense",
+    "icon": "heart",
+    "color": "#e47f83",
+    "parentId": null,
+    "isArchived": false,
+    "sortOrder": 6
+  },
+  {
+    "id": "10000000-0000-4000-8000-000000000007",
+    "name": "Subscriptions",
+    "kind": "expense",
+    "icon": "repeat",
+    "color": "#7c91a9",
+    "parentId": null,
+    "isArchived": false,
+    "sortOrder": 7
+  },
+  {
+    "id": "10000000-0000-4000-8000-000000000008",
+    "name": "Other",
+    "kind": "expense",
+    "icon": "circle-ellipsis",
+    "color": "#9aa3b3",
+    "parentId": null,
+    "isArchived": false,
+    "sortOrder": 8
+  },
+  {
+    "id": "10000000-0000-4000-8000-000000000009",
+    "name": "Salary",
+    "kind": "income",
+    "icon": "briefcase-business",
+    "color": "#34a878",
+    "parentId": null,
+    "isArchived": false,
+    "sortOrder": 1
+  },
+  {
+    "id": "10000000-0000-4000-8000-000000000010",
+    "name": "Freelance",
+    "kind": "income",
+    "icon": "laptop",
+    "color": "#5d91e8",
+    "parentId": null,
+    "isArchived": false,
+    "sortOrder": 2
+  },
+  {
+    "id": "10000000-0000-4000-8000-000000000011",
+    "name": "Investment income",
+    "kind": "income",
+    "icon": "chart-no-axes-combined",
+    "color": "#8b7cf6",
+    "parentId": null,
+    "isArchived": false,
+    "sortOrder": 3
+  },
+  {
+    "id": "10000000-0000-4000-8000-000000000012",
+    "name": "Other income",
+    "kind": "income",
+    "icon": "plus-circle",
+    "color": "#9aa3b3",
+    "parentId": null,
+    "isArchived": false,
+    "sortOrder": 4
+  }
+]
