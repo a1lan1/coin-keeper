@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
-import { Download, Upload, ShieldCheck, Database, Moon, Sun, Monitor, Trash2, CheckCircle, FileJson, FileSpreadsheet, LockKeyhole, Info, Languages, Coins } from '@lucide/vue'
+import { Download, Upload, ShieldCheck, Database, Moon, Sun, Monitor, Trash2, CheckCircle, FileJson, FileSpreadsheet, LockKeyhole, Info, Languages, Coins, Sparkles } from '@lucide/vue'
 import CloudSyncPanel from '@/components/CloudSyncPanel.vue'
 import BrandMark from '@/components/BrandMark.vue'
 import { minorToDecimalString, type CurrencyCode } from '@domain'
@@ -73,6 +73,17 @@ async function clearLocalData() {
   if (!confirm(t('settings.clearDataCopy'))) return
   await finance.clearLocalData()
   importMessage.value = t('settings.cleared')
+}
+
+async function loadDemoData() {
+  importError.value = ''
+  importMessage.value = ''
+  try {
+    await finance.seedDemoData()
+    importMessage.value = t('settings.demoLoaded')
+  } catch (cause) {
+    importError.value = cause instanceof Error ? cause.message : t('settings.demoLoadFailed')
+  }
 }
 
 async function saveCurrency() {
@@ -178,6 +189,11 @@ async function saveCurrency() {
             <span class="settings-action-icon import-icon"><Upload :size="18" /></span>
             <span><strong>{{ t('settings.importJson') }}</strong><small>{{ t('settings.importJsonCopy') }}</small></span>
             <Upload :size="17" />
+          </button>
+          <button class="settings-action" @click="loadDemoData">
+            <span class="settings-action-icon json-icon"><Sparkles :size="18" /></span>
+            <span><strong>{{ t('settings.demoData') }}</strong><small>{{ t('settings.demoDataCopy') }}</small></span>
+            <Sparkles :size="17" />
           </button>
           <input ref="fileInput" type="file" accept="application/json,.json" class="visually-hidden" @change="importJson" />
         </div>

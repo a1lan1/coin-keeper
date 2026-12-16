@@ -2,6 +2,7 @@ import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import { calculateAccountBalance, monthKey, type Account, type AccountType, type Category, type CreateTransactionInput, type CurrencyCode, type FinanceSnapshot } from '@domain'
 import { CreateAccountUseCase, CreateTransactionUseCase, SaveBudgetUseCase, UpdateAccountUseCase, exportFinanceBackup, parseFinanceBackup } from '@application'
+import { createDemoFinanceSnapshot } from '@/lib/demo-data'
 import { getFinanceStorage } from '@/lib/storage'
 import type { FinanceStorage } from '@storage-contracts'
 
@@ -120,6 +121,17 @@ export const useFinanceStore = defineStore('finance', () => {
     await refresh()
   }
 
+  async function seedDemoData() {
+    if (!snapshot.value) throw new Error('Workspace is not ready.')
+    if (snapshot.value.transactions.length > 0 || snapshot.value.budgets.length > 0 || snapshot.value.accounts.length > 1) {
+      throw new Error('Demo data can be loaded only into an empty workspace.')
+    }
+    const demo = createDemoFinanceSnapshot(snapshot.value.workspace, snapshot.value.categories)
+    await storage.importSnapshot(demo, { syncMetadata: null, queueForSync: true })
+    await refresh()
+    notifyLocalWrite()
+  }
+
   async function updateBaseCurrency(currency: CurrencyCode) {
     if (!snapshot.value) throw new Error('Workspace is not ready.')
     if (!availableCurrencies.includes(currency)) throw new Error('Unsupported currency.')
@@ -137,6 +149,6 @@ export const useFinanceStore = defineStore('finance', () => {
     snapshot, loading, saving, error, initialized, accounts, categories, transactions, budgets, workspace,
     activeAccounts, todayMonth, pendingSyncCount, currencyCodes, initialize, refresh,
     createTransaction: createTransactionAction, createAccount: createAccountAction, updateAccount: updateAccountAction,
-    createBudget: createBudgetAction, balanceForAccount, categoryById, exportJson, importJson, clearLocalData, updateBaseCurrency
+    createBudget: createBudgetAction, balanceForAccount, categoryById, exportJson, importJson, clearLocalData, seedDemoData, updateBaseCurrency
   }
 })
