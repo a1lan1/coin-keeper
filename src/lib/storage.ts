@@ -13,6 +13,14 @@ class DesktopFinanceStorage implements FinanceStorage {
     const bridge = this.bridge as unknown as { updateWorkspace: (workspace: typeof value) => Promise<void> }
     return await bridge.updateWorkspace(value)
   }
+  async getExchangeRateSnapshot(base: string) {
+    const bridge = this.bridge as unknown as { getExchangeRateSnapshot?: (base: string) => Promise<{ base: string; rates: Record<string, number>; fetchedAt: string; source: string } | null> }
+    return (await bridge.getExchangeRateSnapshot?.(base)) ?? null
+  }
+  async saveExchangeRateSnapshot(snapshot: { base: string; rates: Record<string, number>; fetchedAt: string; source: string }) {
+    const bridge = this.bridge as unknown as { saveExchangeRateSnapshot?: (snapshot: { base: string; rates: Record<string, number>; fetchedAt: string; source: string }) => Promise<void> }
+    await bridge.saveExchangeRateSnapshot?.(snapshot)
+  }
   exportSnapshot() { return this.bridge.exportSnapshot() }
   importSnapshot(value: Parameters<FinanceStorage['importSnapshot']>[0], options: Parameters<FinanceStorage['importSnapshot']>[1]) { return this.bridge.importSnapshot(value, options) }
   clearLocalData() { return this.bridge.clearLocalData() }

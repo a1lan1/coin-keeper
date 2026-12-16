@@ -6,7 +6,15 @@ import type {
   RemoteChange,
   SyncMetadata,
   TransactionAggregate,
+  Workspace,
 } from '@coin-keeper/domain'
+
+export interface ExchangeRateSnapshotRecord {
+  base: string
+  rates: Record<string, number>
+  fetchedAt: string
+  source: string
+}
 
 /**
  * Persistence boundary shared by Web IndexedDB and Electron SQLite adapters.
@@ -17,7 +25,9 @@ export interface FinanceStorage {
   saveTransaction(transaction: TransactionAggregate): Promise<void>
   saveAccount(account: Account): Promise<void>
   saveBudget(budget: Budget): Promise<void>
-  updateWorkspace?(workspace: FinanceSnapshot['workspace']): Promise<void>
+  updateWorkspace?(workspace: Workspace): Promise<void>
+  getExchangeRateSnapshot?(base: string): Promise<ExchangeRateSnapshotRecord | null>
+  saveExchangeRateSnapshot?(snapshot: ExchangeRateSnapshotRecord): Promise<void>
   exportSnapshot(): Promise<FinanceSnapshot>
   importSnapshot(
     snapshot: FinanceSnapshot,

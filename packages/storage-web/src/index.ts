@@ -1,7 +1,7 @@
 import Dexie, { type Table } from 'dexie'
 import type { Account, Budget, Category, FinanceSnapshot, OutboxMutation, RemoteChange, SyncMetadata, TransactionAggregate, Workspace } from '@coin-keeper/domain'
 import { createDefaultAccount, createDefaultWorkspace, DEFAULT_CATEGORIES } from '@coin-keeper/domain'
-import type { FinanceStorage } from '@coin-keeper/storage-contracts'
+import type { ExchangeRateSnapshotRecord, FinanceStorage } from '@coin-keeper/storage-contracts'
 
 class FinanceDatabase extends Dexie {
   workspaces!: Table<Workspace, string>
@@ -11,6 +11,7 @@ class FinanceDatabase extends Dexie {
   budgets!: Table<Budget, string>
   outbox!: Table<OutboxMutation, string>
   metadata!: Table<{ key: string; value: string }, string>
+  exchangeRates!: Table<ExchangeRateSnapshotRecord, string>
 
   constructor() {
     super('personal-finance-local')
@@ -31,6 +32,16 @@ class FinanceDatabase extends Dexie {
       budgets: 'id, month, currency',
       outbox: 'id, workspaceId, aggregateType, aggregateId, status, createdAt, nextAttemptAt',
       metadata: 'key'
+    })
+    this.version(3).stores({
+      workspaces: 'id',
+      accounts: 'id, name, type, currency, isArchived, updatedAt',
+      categories: 'id, name, kind, parentId, sortOrder, isArchived',
+      transactions: 'id, occurredAt, type, currency, description',
+      budgets: 'id, month, currency',
+      outbox: 'id, workspaceId, aggregateType, aggregateId, status, createdAt, nextAttemptAt',
+      metadata: 'key',
+      exchangeRates: 'base, fetchedAt'
     })
   }
 }
@@ -112,6 +123,14 @@ export class DexieFinanceStorage implements FinanceStorage {
 
   async updateWorkspace(workspace: Workspace): Promise<void> {
     await database.workspaces.put(workspace)
+  }
+
+  async getExchangeRateSnapshot(base: string): Promise<ExchangeRateSnapshotRecord | null> {
+    return (await database.exchangeRates.get(base)) ?? null
+  }
+
+  async saveExchangeRateSnapshot(snapshot: ExchangeRateSnapshotRecord): Promise<void> {
+    await database.exchangeRates.put(snapshot)
   }
 
   async getPendingOutbox(limit = 50): Promise<OutboxMutation[]> {

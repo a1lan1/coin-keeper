@@ -87,6 +87,9 @@ function openDatabase() {
       id TEXT PRIMARY KEY, month TEXT NOT NULL UNIQUE, currency TEXT NOT NULL, version INTEGER NOT NULL DEFAULT 1,
       created_at TEXT NOT NULL, updated_at TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS exchange_rates (
+      base TEXT PRIMARY KEY, payload TEXT NOT NULL, fetched_at TEXT NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS budget_allocations (
       id TEXT PRIMARY KEY, budget_id TEXT NOT NULL REFERENCES budgets(id) ON DELETE CASCADE,
       category_id TEXT NOT NULL REFERENCES categories(id) ON DELETE RESTRICT, amount_minor TEXT NOT NULL,
@@ -302,19 +305,36 @@ function registerHandlers() {
   ipcMain.handle('finance:update-workspace', (event, workspace) => {
     assertTrustedSender(event)
     if (!workspace || typeof workspace !== 'object') throw new Error('Invalid workspace payload.')
-    const supported = new Set(['EUR', 'USD', 'RUB', 'GBP', 'JPY', 'CHF', 'CAD', 'AUD'])
+    const supported = new Set(['EUR', 'USD', 'RUB'])
     if (!supported.has(workspace.baseCurrency)) throw new Error('Unsupported base currency.')
     const locale = typeof workspace.locale === 'string' && workspace.locale.trim() ? workspace.locale.slice(0, 40) : 'en-US'
     const name = typeof workspace.name === 'string' && workspace.name.trim() ? workspace.name.trim().slice(0, 80) : 'My finances'
     const current = loadSnapshot().workspace
     const next = { ...current, name, baseCurrency: workspace.baseCurrency, locale }
-    db.prepare("INSERT INTO app_meta (key, value) VALUES ('workspace', ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").run(encode(next))
-    try {
-      db.prepare('UPDATE workspace SET name = ?, base_currency = ?, locale = ? WHERE id = 1').run(name, next.baseCurrency, locale)
-    } catch {
-      // Legacy/local table shape may differ; app_meta workspace is the source of truth for this shell.
-    }
+    db.prepare('UPDATE workspaces SET payload = ? WHERE id = ?').run(encode(next), current.id)
     return next
+  })
+
+  ipcMain.handle('finance:get-exchange-rate-snapshot', (event, base) => {
+    assertTrustedSender(event)
+    if (typeof base !== 'string' || !['EUR','USD','RUB'].includes(base)) throw new Error('Invalid exchange rate base.')
+    const row = db.prepare('SELECT payload FROM exchange_rates WHERE base = ?').get(base)
+    return row ? decode(row.payload) : null
+  })
+
+  ipcMain.handle('finance:save-exchange-rate-snapshot', (event, snapshot) => {
+    assertTrustedSender(event)
+    if (!snapshot || typeof snapshot !== 'object') throw new Error('Invalid exchange rate snapshot.')
+    const base = snapshot.base
+    if (typeof base !== 'string' || !['EUR','USD','RUB'].includes(base)) throw new Error('Invalid exchange rate base.')
+    if (typeof snapshot.fetchedAt !== 'string' || Number.isNaN(Date.parse(snapshot.fetchedAt))) throw new Error('Invalid exchange rate timestamp.')
+    if (typeof snapshot.source !== 'string' || snapshot.source.length === 0 || snapshot.source.length > 120) throw new Error('Invalid exchange rate source.')
+    if (!snapshot.rates || typeof snapshot.rates !== 'object') throw new Error('Invalid exchange rates payload.')
+    for (const code of ['EUR','USD','RUB']) {
+      const value = snapshot.rates[code]
+      if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) throw new Error('Invalid exchange rate value.')
+    }
+    db.prepare('INSERT OR REPLACE INTO exchange_rates (base, payload, fetched_at) VALUES (?, ?, ?)').run(base, encode(snapshot), snapshot.fetchedAt)
   })
   ipcMain.handle('finance:get-pending-outbox', (event, limit = 50) => {
     assertTrustedSender(event)

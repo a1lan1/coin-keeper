@@ -6,6 +6,8 @@ contextBridge.exposeInMainWorld('financeDesktop', {
   saveAccount: (account) => ipcRenderer.invoke('finance:save-account', account),
   saveBudget: (budget) => ipcRenderer.invoke('finance:save-budget', budget),
   updateWorkspace: (workspace) => ipcRenderer.invoke('finance:update-workspace', workspace),
+  getExchangeRateSnapshot: (base) => ipcRenderer.invoke('finance:get-exchange-rate-snapshot', base),
+  saveExchangeRateSnapshot: (snapshot) => ipcRenderer.invoke('finance:save-exchange-rate-snapshot', snapshot),
   exportSnapshot: () => ipcRenderer.invoke('finance:export-snapshot'),
   importSnapshot: (snapshot, options) => ipcRenderer.invoke('finance:import-snapshot', snapshot, options),
   clearLocalData: () => ipcRenderer.invoke('finance:clear-local-data'),
