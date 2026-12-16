@@ -212,7 +212,7 @@ async function saveCurrency() {
 
       <section class="settings-about">
         <BrandMark class="brand-mark" />
-        <div><strong>Coin Keeper</strong><span>{{ t('settings.aboutVersion') }} · {{ t('app.localOnly') }}</span></div>
+        <div><strong>Coin Keeper</strong><span>{{ t('settings.aboutVersion') }}</span></div>
         <Info :size="15" />
       </section>
     </div>
