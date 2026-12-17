@@ -220,10 +220,20 @@ export class DexieFinanceStorage implements FinanceStorage {
     })
   }
 
+  private cloneForStorage<T>(value: T): T {
+    return JSON.parse(JSON.stringify(value, (_key, item) => typeof item === 'bigint' ? { __financeBigInt: item.toString() } : item), (_key, item) => {
+      if (item && typeof item === 'object' && typeof (item as { __financeBigInt?: unknown }).__financeBigInt === 'string') {
+        return BigInt((item as { __financeBigInt: string }).__financeBigInt)
+      }
+      return item
+    }) as T
+  }
+
   async importSnapshot(
     snapshot: FinanceSnapshot,
     options: { syncMetadata: SyncMetadata | null; queueForSync: boolean },
   ): Promise<void> {
+    snapshot = this.cloneForStorage(snapshot)
     await database.transaction(
       'rw',
       [

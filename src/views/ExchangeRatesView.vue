@@ -12,6 +12,8 @@ import {
   isStale,
   loadCachedRates,
   loadCachedRatesLocal,
+  loadFreeCurrencyApiKey,
+  saveFreeCurrencyApiKey,
   supportedCurrencies,
   type ExchangeRateSnapshot,
 } from '@/lib/exchange-rates'
@@ -27,6 +29,7 @@ const error = ref('')
 const amount = ref('100')
 const from = ref<CurrencyCode>('EUR')
 const to = ref<CurrencyCode>('USD')
+const freeCurrencyApiKey = ref(loadFreeCurrencyApiKey())
 
 const baseCurrency = computed<CurrencyCode>(() => finance.workspace?.baseCurrency ?? 'EUR')
 const currencies = computed(() => supportedCurrencies())
@@ -83,10 +86,12 @@ const matrix = computed(() => {
 async function refresh(): Promise<void> {
   loading.value = true
   error.value = ''
+  saveFreeCurrencyApiKey(freeCurrencyApiKey.value)
   try {
-    rates.value = await fetchExchangeRates(baseCurrency.value, storage)
+    rates.value = await fetchExchangeRates(baseCurrency.value, storage, { freeCurrencyApiKey: freeCurrencyApiKey.value })
   } catch (e) {
-    error.value = e instanceof Error ? e.message : (locale.value === 'ru' ? 'Не удалось загрузить курсы.' : 'Could not load rates.')
+    const raw = e instanceof Error ? e.message : ''
+    error.value = raw || (locale.value === 'ru' ? 'Не удалось загрузить курсы.' : 'Could not load rates.')
     if (!rates.value) {
       rates.value = await loadCachedRates(storage, baseCurrency.value)
     }
@@ -148,8 +153,16 @@ onMounted(() => {
         <div class="settings-section-icon"><Clock :size="19" /></div>
         <div>
           <h2>{{ locale === 'ru' ? 'Статус данных' : 'Data status' }}</h2>
-          <p>{{ locale === 'ru' ? 'Источник: open.er-api.com (без ключа). Курсы сохраняются в локальном хранилище браузера/приложения.' : 'Source: open.er-api.com (no API key). Rates are stored in local app storage.' }}</p>
+          <p>{{ locale === 'ru' ? 'Источники: freecurrencyapi.com (если указан ключ), затем open.er-api.com и frankfurter.app. Курсы сохраняются локально.' : 'Sources: freecurrencyapi.com (if key provided), then open.er-api.com and frankfurter.app. Rates are cached locally.' }}</p>
         </div>
+      </div>
+
+      <div class="rates-provider-row">
+        <label class="field rates-api-key-field">
+          <span>{{ locale === 'ru' ? 'Ключ FreeCurrencyAPI (необязательно)' : 'FreeCurrencyAPI key (optional)' }}</span>
+          <input v-model.trim="freeCurrencyApiKey" type="password" autocomplete="off" :placeholder="locale === 'ru' ? 'Вставьте API key' : 'Paste API key'" />
+        </label>
+        <p class="muted-note rates-api-key-note">{{ locale === 'ru' ? 'Без ключа приложение использует бесплатные публичные источники. Ключ хранится только локально на этом устройстве.' : 'Without a key, the app uses free public providers. The key is stored only on this device.' }}</p>
       </div>
 
       <div class="rates-status-strip">
@@ -165,9 +178,16 @@ onMounted(() => {
           <span>{{ locale === 'ru' ? 'Базовая валюта' : 'Base currency' }}</span>
           <strong>{{ baseCurrency }}</strong>
         </div>
+        <div class="rates-status-item">
+          <span>{{ locale === 'ru' ? 'Источник' : 'Source' }}</span>
+          <strong>{{ rates?.source ?? '—' }}</strong>
+        </div>
       </div>
 
-      <p v-if="error" class="form-error" role="alert">{{ error }}</p>
+      <div v-if="error" class="form-error rates-error" role="alert">
+        <strong>{{ locale === 'ru' ? 'Не удалось обновить курсы' : 'Could not refresh rates' }}</strong>
+        <span>{{ error }}</span>
+      </div>
       <p v-else class="muted-note">
         <ShieldCheck :size="14" />
         <span>{{ locale === 'ru' ? 'При отсутствии сети приложение покажет последний сохранённый снимок курсов.' : 'When offline, the app shows the last cached rates snapshot.' }}</span>

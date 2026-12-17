@@ -1,4 +1,4 @@
-import { computed, ref } from 'vue'
+import { computed, ref, toRaw } from 'vue'
 import { defineStore } from 'pinia'
 import { calculateAccountBalance, monthKey, type Account, type AccountType, type Category, type CreateTransactionInput, type CurrencyCode, type FinanceSnapshot } from '@domain'
 import { CreateAccountUseCase, CreateTransactionUseCase, SaveBudgetUseCase, UpdateAccountUseCase, exportFinanceBackup, parseFinanceBackup } from '@application'
@@ -121,13 +121,23 @@ export const useFinanceStore = defineStore('finance', () => {
     await refresh()
   }
 
+  function cloneSnapshot<T>(value: T): T {
+    return JSON.parse(JSON.stringify(value, (_key, item) => typeof item === 'bigint' ? { __financeBigInt: item.toString() } : item), (_key, item) => {
+      if (item && typeof item === 'object' && typeof (item as { __financeBigInt?: unknown }).__financeBigInt === 'string') {
+        return BigInt((item as { __financeBigInt: string }).__financeBigInt)
+      }
+      return item
+    }) as T
+  }
+
   async function seedDemoData() {
     if (!snapshot.value) throw new Error('Workspace is not ready.')
     if (snapshot.value.transactions.length > 0 || snapshot.value.budgets.length > 0 || snapshot.value.accounts.length > 1) {
       throw new Error('Demo data can be loaded only into an empty workspace.')
     }
-    const demo = createDemoFinanceSnapshot(snapshot.value.workspace, snapshot.value.categories)
-    await storage.importSnapshot(demo, { syncMetadata: null, queueForSync: true })
+    const raw = toRaw(snapshot.value)
+    const demo = createDemoFinanceSnapshot(cloneSnapshot(raw.workspace), cloneSnapshot(raw.categories))
+    await storage.importSnapshot(cloneSnapshot(demo), { syncMetadata: null, queueForSync: true })
     await refresh()
     notifyLocalWrite()
   }

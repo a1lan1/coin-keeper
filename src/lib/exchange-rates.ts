@@ -9,6 +9,7 @@ export interface ExchangeRateSnapshot {
 }
 
 const STORAGE_KEY = 'coin-keeper-exchange-rates'
+const FREECURRENCY_API_KEY_KEY = 'coin-keeper-freecurrencyapi-key'
 const SUPPORTED: CurrencyCode[] = ['EUR', 'USD', 'RUB']
 
 function isCurrencyCode(value: unknown): value is CurrencyCode {
@@ -81,31 +82,105 @@ export function convertAmount(amount: number, from: CurrencyCode, to: CurrencyCo
   return amount * rate
 }
 
-export async function fetchExchangeRates(base: CurrencyCode = 'EUR', storage?: FinanceStorage | null): Promise<ExchangeRateSnapshot> {
-  // Public API, no key, CORS-friendly. Returns rates as 1 base = X currency.
-  const url = `https://open.er-api.com/v6/latest/${encodeURIComponent(base)}`
-  const response = await fetch(url, { headers: { Accept: 'application/json' } })
-  if (!response.ok) throw new Error(`Rate request failed (${response.status})`)
-  const data = (await response.json()) as { result?: string; rates?: Record<string, number>; time_last_update_utc?: string; provider?: string }
-  if (data.result !== 'success' || !data.rates) throw new Error('Rate provider returned an invalid response.')
-
+function normalizeRates(base: CurrencyCode, raw: Record<string, unknown>, source: string): ExchangeRateSnapshot {
   const rates = { EUR: 0, USD: 0, RUB: 0 } as Record<CurrencyCode, number>
   for (const code of SUPPORTED) {
-    const value = code === base ? 1 : data.rates[code]
+    const value = code === base ? 1 : raw[code]
     if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) {
       throw new Error(`Missing rate for ${code}.`)
     }
     rates[code] = value
   }
+  return { base, rates, fetchedAt: new Date().toISOString(), source }
+}
 
-  const snapshot: ExchangeRateSnapshot = {
-    base,
-    rates,
-    fetchedAt: new Date().toISOString(),
-    source: 'open.er-api.com',
+async function fetchFromOpenErApi(base: CurrencyCode): Promise<ExchangeRateSnapshot> {
+  const url = `https://open.er-api.com/v6/latest/${encodeURIComponent(base)}`
+  const response = await fetch(url, { headers: { Accept: 'application/json' } })
+  if (!response.ok) throw new Error(`open.er-api.com: HTTP ${response.status}`)
+  const data = (await response.json()) as { result?: string; rates?: Record<string, unknown> }
+  if (data.result !== 'success' || !data.rates) throw new Error('open.er-api.com: invalid response')
+  return normalizeRates(base, data.rates, 'open.er-api.com')
+}
+
+async function fetchFromFrankfurter(base: CurrencyCode): Promise<ExchangeRateSnapshot> {
+  const symbols = SUPPORTED.filter((code) => code !== base).join(',')
+  const url = `https://api.frankfurter.app/latest?from=${encodeURIComponent(base)}&to=${encodeURIComponent(symbols)}`
+  const response = await fetch(url, { headers: { Accept: 'application/json' } })
+  if (!response.ok) throw new Error(`frankfurter.app: HTTP ${response.status}`)
+  const data = (await response.json()) as { rates?: Record<string, unknown> }
+  if (!data.rates) throw new Error('frankfurter.app: invalid response')
+  return normalizeRates(base, data.rates, 'frankfurter.app')
+}
+
+async function fetchFromFreeCurrencyApi(base: CurrencyCode, apiKey: string): Promise<ExchangeRateSnapshot> {
+  const symbols = SUPPORTED.filter((code) => code !== base).join(',')
+  const url = `https://api.freecurrencyapi.com/v1/latest?apikey=${encodeURIComponent(apiKey)}&base_currency=${encodeURIComponent(base)}&currencies=${encodeURIComponent(symbols)}`
+  const response = await fetch(url, { headers: { Accept: 'application/json' } })
+  if (!response.ok) {
+    let message = `freecurrencyapi.com: HTTP ${response.status}`
+    try {
+      const body = await response.json() as { message?: string; errors?: Record<string, unknown> }
+      if (typeof body?.message === 'string' && body.message) message = `freecurrencyapi.com: ${body.message}`
+    } catch { /* ignore */ }
+    throw new Error(message)
   }
-  await persistRates(storage, snapshot)
-  return snapshot
+  const data = (await response.json()) as { data?: Record<string, unknown> }
+  if (!data.data) throw new Error('freecurrencyapi.com: invalid response')
+  return normalizeRates(base, data.data, 'freecurrencyapi.com')
+}
+
+function formatFetchError(cause: unknown): string {
+  const parts: string[] = []
+  if (cause instanceof AggregateError) {
+    for (const inner of cause.errors) parts.push(inner instanceof Error ? inner.message : String(inner))
+  } else if (cause instanceof Error) {
+    parts.push(cause.message)
+  } else {
+    parts.push(String(cause))
+  }
+  const detail = parts.filter(Boolean).join('; ')
+  if (/Failed to fetch|NetworkError|Load failed|Network error/i.test(detail)) {
+    return 'Network error: could not reach rate providers. Check internet connection, VPN/firewall, or regional blocking.'
+  }
+  return detail || 'Could not load exchange rates.'
+}
+
+export async function fetchExchangeRates(
+  base: CurrencyCode = 'EUR',
+  storage?: FinanceStorage | null,
+  options?: { freeCurrencyApiKey?: string | null },
+): Promise<ExchangeRateSnapshot> {
+  const key = options?.freeCurrencyApiKey?.trim()
+  const providers: Array<() => Promise<ExchangeRateSnapshot>> = []
+  if (key) providers.push(() => fetchFromFreeCurrencyApi(base, key))
+  providers.push(() => fetchFromOpenErApi(base), () => fetchFromFrankfurter(base))
+
+  const errors: Error[] = []
+  for (const provider of providers) {
+    try {
+      const snapshot = await provider()
+      await persistRates(storage, snapshot)
+      return snapshot
+    } catch (error) {
+      errors.push(error instanceof Error ? error : new Error(String(error)))
+    }
+  }
+  throw new Error(formatFetchError(new AggregateError(errors)))
+}
+
+export function loadFreeCurrencyApiKey(): string {
+  try {
+    return localStorage.getItem(FREECURRENCY_API_KEY_KEY)?.trim() ?? ''
+  } catch {
+    return ''
+  }
+}
+
+export function saveFreeCurrencyApiKey(value: string): void {
+  const normalized = value.trim()
+  if (!normalized) localStorage.removeItem(FREECURRENCY_API_KEY_KEY)
+  else localStorage.setItem(FREECURRENCY_API_KEY_KEY, normalized)
 }
 
 export function formatRate(value: number): string {
