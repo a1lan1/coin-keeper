@@ -167,6 +167,12 @@ onUnmounted(() => {
             <CheckCircle v-else :size="15" />
             <span>{{ syncLabel() }}</span>
           </div>
+          <div class="search-shortcut" :title="t('app.search')">
+            <Search :size="17" />
+            <span>{{ t('app.search') }}</span>
+            <kbd>⌘K</kbd>
+          </div>
+          <button class="button button-primary top-add" :aria-label="t('app.addTransaction')" :title="t('app.addTransaction')" @click="quickAdd"><Plus :size="18" /></button>
           <button class="icon-button quick-toggle quick-toggle-lang" type="button" :aria-label="t('settings.language')" :title="locale === 'ru' ? 'Switch to English' : 'Переключить на русский'" @click="toggleLocale()">
             <span class="quick-toggle-label">{{ locale === 'ru' ? 'RU' : 'EN' }}</span>
           </button>
@@ -177,12 +183,6 @@ onUnmounted(() => {
           <RouterLink to="/settings" class="icon-button quick-toggle" :class="{ active: route.path === '/settings' }" :aria-label="t('nav.settings')" :title="t('nav.settings')" @click="mobileMenuOpen = false">
             <Settings :size="18" />
           </RouterLink>
-          <div class="search-shortcut" :title="t('app.search')">
-            <Search :size="17" />
-            <span>{{ t('app.search') }}</span>
-            <kbd>⌘K</kbd>
-          </div>
-          <button class="button button-primary top-add" @click="quickAdd"><Plus :size="18" /><span>{{ t('app.addTransaction') }}</span></button>
         </div>
       </header>
 

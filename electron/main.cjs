@@ -15,6 +15,7 @@ const {
 } = require('./validation.cjs')
 
 let db
+let dbClosed = false
 const uuid = () => crypto.randomUUID()
 const encode = (value) => JSON.stringify(value, (_key, item) => typeof item === 'bigint' ? { __financeBigInt: item.toString() } : item)
 const decode = (value) => JSON.parse(value, (_key, item) => item && typeof item === 'object' && typeof item.__financeBigInt === 'string' ? BigInt(item.__financeBigInt) : item)
@@ -567,6 +568,7 @@ const WINDOW_STATE_KEY = 'windowState'
 const DEFAULT_WINDOW_STATE = { width: 1440, height: 940 }
 
 function getAppMetaValue(key) {
+  if (!db || dbClosed) return null
   try {
     return db.prepare('SELECT value FROM app_meta WHERE key = ?').get(key)?.value ?? null
   } catch {
@@ -575,7 +577,12 @@ function getAppMetaValue(key) {
 }
 
 function setAppMetaValue(key, value) {
-  db.prepare('INSERT INTO app_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').run(key, value)
+  if (!db || dbClosed) return
+  try {
+    db.prepare('INSERT INTO app_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').run(key, value)
+  } catch {
+    // Ignore persistence failures during shutdown.
+  }
 }
 
 function isVisibleWindowState(state) {
@@ -617,16 +624,20 @@ function loadWindowState() {
 }
 
 function saveWindowState(win) {
-  if (!win || win.isDestroyed()) return
-  const bounds = win.isMaximized() ? win.getNormalBounds() : win.getBounds()
-  const state = {
-    x: bounds.x,
-    y: bounds.y,
-    width: bounds.width,
-    height: bounds.height,
-    isMaximized: win.isMaximized(),
+  if (!db || dbClosed || !win || win.isDestroyed()) return
+  try {
+    const bounds = win.isMaximized() ? win.getNormalBounds() : win.getBounds()
+    const state = {
+      x: bounds.x,
+      y: bounds.y,
+      width: bounds.width,
+      height: bounds.height,
+      isMaximized: win.isMaximized(),
+    }
+    setAppMetaValue(WINDOW_STATE_KEY, JSON.stringify(state))
+  } catch {
+    // Ignore persistence failures during shutdown.
   }
-  setAppMetaValue(WINDOW_STATE_KEY, JSON.stringify(state))
 }
 
 function createWindow() {
@@ -687,4 +698,9 @@ app.whenReady().then(() => {
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow() })
 })
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit() })
-app.on('before-quit', () => { if (db) db.close() })
+app.on('before-quit', () => {
+  dbClosed = true
+  if (db) {
+    try { db.close() } catch { /* ignore */ }
+  }
+})
