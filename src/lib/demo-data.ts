@@ -75,8 +75,20 @@ function tx(input: {
 export function createDemoFinanceSnapshot(workspace: Workspace, categories: Category[]): FinanceSnapshot {
   const now = new Date().toISOString()
   const base = workspace.baseCurrency
-  const byName = (name: string): string => categories.find((c) => c.name === name)?.id ?? categories.find((c) => c.kind === 'expense')?.id ?? categories[0]!.id
-  const incomeName = (name: string): string => categories.find((c) => c.name === name && c.kind === 'income')?.id ?? categories.find((c) => c.kind === 'income')?.id ?? categories[0]!.id
+  const byName = (name: string): string => {
+    const found = categories.find((c) => c.name === name && c.kind === 'expense' && !c.isArchived)
+    if (found) return found.id
+    const fallback = categories.find((c) => c.kind === 'expense' && !c.isArchived)
+    if (!fallback) throw new Error('No expense category available for demo data.')
+    return fallback.id
+  }
+  const incomeName = (name: string): string => {
+    const found = categories.find((c) => c.name === name && c.kind === 'income' && !c.isArchived)
+    if (found) return found.id
+    const fallback = categories.find((c) => c.kind === 'income' && !c.isArchived)
+    if (!fallback) throw new Error('No income category available for demo data.')
+    return fallback.id
+  }
 
   const main: Account = {
     id: uuid(), name: 'Main account', type: 'bank', currency: base, openingBalanceMinor: 245000n,
@@ -102,23 +114,23 @@ export function createDemoFinanceSnapshot(workspace: Workspace, categories: Cate
     tx({ type: 'income', amountMinor: 45000n, currency: base, daysAgo: 18, hour: 14, description: 'Freelance project', merchant: 'Design client', accountId: main.id, categoryId: incomeName('Freelance') }),
     tx({ type: 'expense', amountMinor: 85000n, currency: base, daysAgo: 1, hour: 10, description: 'Rent payment', merchant: 'Landlord', accountId: main.id, categoryId: byName('Housing') }),
     tx({ type: 'expense', amountMinor: 12450n, currency: base, daysAgo: 1, hour: 18, description: 'Groceries', merchant: 'Fresh Market', accountId: main.id, categoryId: byName('Groceries') }),
-    tx({ type: 'expense', amountMinor: 3890n, currency: base, daysAgo: 3, hour: 13, description: 'Lunch', merchant: 'Cafe', accountId: cash.id, categoryId: byName('Dining') }),
+    tx({ type: 'expense', amountMinor: 3890n, currency: base, daysAgo: 3, hour: 13, description: 'Lunch', merchant: 'Cafe', accountId: cash.id, categoryId: byName('Dining out') }),
     tx({ type: 'expense', amountMinor: 5600n, currency: base, daysAgo: 4, hour: 8, description: 'Metro pass', merchant: 'City Transport', accountId: main.id, categoryId: byName('Transport') }),
     tx({ type: 'expense', amountMinor: 2499n, currency: base, daysAgo: 5, hour: 20, description: 'Streaming subscription', merchant: 'Netflix', accountId: main.id, categoryId: byName('Subscriptions') }),
-    tx({ type: 'expense', amountMinor: 7999n, currency: base, daysAgo: 6, hour: 19, description: 'Pharmacy', merchant: 'Pharma', accountId: main.id, categoryId: byName('Health') }),
-    tx({ type: 'expense', amountMinor: 1590n, currency: base, daysAgo: 7, hour: 16, description: 'Coffee beans', merchant: 'Coffee shop', accountId: cash.id, categoryId: byName('Coffee') }),
-    tx({ type: 'expense', amountMinor: 22000n, currency: base, daysAgo: 9, hour: 12, description: 'Home supplies', merchant: 'Home Store', accountId: main.id, categoryId: byName('Home') }),
+    tx({ type: 'expense', amountMinor: 7999n, currency: base, daysAgo: 6, hour: 19, description: 'Pharmacy', merchant: 'Pharma', accountId: main.id, categoryId: byName('Lifestyle') }),
+    tx({ type: 'expense', amountMinor: 1590n, currency: base, daysAgo: 7, hour: 16, description: 'Coffee beans', merchant: 'Coffee shop', accountId: cash.id, categoryId: byName('Dining out') }),
+    tx({ type: 'expense', amountMinor: 22000n, currency: base, daysAgo: 9, hour: 12, description: 'Home supplies', merchant: 'Home Store', accountId: main.id, categoryId: byName('Housing') }),
     tx({ type: 'expense', amountMinor: 6700n, currency: base, daysAgo: 11, hour: 17, description: 'Taxi', merchant: 'City Taxi', accountId: main.id, categoryId: byName('Transport') }),
-    tx({ type: 'expense', amountMinor: 14500n, currency: base, daysAgo: 14, hour: 15, description: 'Dinner with friends', merchant: 'Restaurant', accountId: main.id, categoryId: byName('Dining') }),
+    tx({ type: 'expense', amountMinor: 14500n, currency: base, daysAgo: 14, hour: 15, description: 'Dinner with friends', merchant: 'Restaurant', accountId: main.id, categoryId: byName('Dining out') }),
     tx({ type: 'transfer', amountMinor: 50000n, currency: base, daysAgo: 12, hour: 11, description: 'Monthly savings', accountId: main.id, toAccountId: savings.id }),
-    tx({ type: 'income', amountMinor: 12000n, currency: base, daysAgo: 20, hour: 10, description: 'Gift', merchant: 'Family', accountId: cash.id, categoryId: incomeName('Gifts') }),
+    tx({ type: 'income', amountMinor: 12000n, currency: base, daysAgo: 20, hour: 10, description: 'Gift', merchant: 'Family', accountId: cash.id, categoryId: incomeName('Other income') }),
     tx({ type: 'expense', amountMinor: 9800n, currency: base, daysAgo: 24, hour: 13, description: 'Books', merchant: 'Bookstore', accountId: main.id, categoryId: byName('Shopping') }),
-    tx({ type: 'expense', amountMinor: 3500n, currency: base, daysAgo: 28, hour: 18, description: 'Cinema', merchant: 'Cinema City', accountId: cash.id, categoryId: byName('Entertainment') }),
+    tx({ type: 'expense', amountMinor: 3500n, currency: base, daysAgo: 28, hour: 18, description: 'Cinema', merchant: 'Cinema City', accountId: cash.id, categoryId: byName('Lifestyle') }),
     // previous months for charts
     tx({ type: 'income', amountMinor: 320000n, currency: base, daysAgo: 35, hour: 9, description: 'Salary', merchant: 'Employer', accountId: main.id, categoryId: incomeName('Salary') }),
     tx({ type: 'expense', amountMinor: 85000n, currency: base, daysAgo: 34, hour: 10, description: 'Rent payment', merchant: 'Landlord', accountId: main.id, categoryId: byName('Housing') }),
     tx({ type: 'expense', amountMinor: 42000n, currency: base, daysAgo: 33, hour: 18, description: 'Groceries', merchant: 'Fresh Market', accountId: main.id, categoryId: byName('Groceries') }),
-    tx({ type: 'expense', amountMinor: 16000n, currency: base, daysAgo: 40, hour: 17, description: 'Dining out', merchant: 'Restaurant', accountId: main.id, categoryId: byName('Dining') }),
+    tx({ type: 'expense', amountMinor: 16000n, currency: base, daysAgo: 40, hour: 17, description: 'Dining out', merchant: 'Restaurant', accountId: main.id, categoryId: byName('Dining out') }),
     tx({ type: 'income', amountMinor: 315000n, currency: base, daysAgo: 65, hour: 9, description: 'Salary', merchant: 'Employer', accountId: main.id, categoryId: incomeName('Salary') }),
     tx({ type: 'expense', amountMinor: 85000n, currency: base, daysAgo: 64, hour: 10, description: 'Rent payment', merchant: 'Landlord', accountId: main.id, categoryId: byName('Housing') }),
     tx({ type: 'expense', amountMinor: 38000n, currency: base, daysAgo: 62, hour: 18, description: 'Groceries', merchant: 'Fresh Market', accountId: main.id, categoryId: byName('Groceries') }),
@@ -128,6 +140,15 @@ export function createDemoFinanceSnapshot(workspace: Workspace, categories: Cate
   ]
 
   const currentMonth = monthOffset(0)
+  const allocations = [
+    { categoryId: byName('Housing'), amountMinor: 90000n },
+    { categoryId: byName('Groceries'), amountMinor: 45000n },
+    { categoryId: byName('Dining out'), amountMinor: 25000n },
+    { categoryId: byName('Transport'), amountMinor: 15000n },
+    { categoryId: byName('Subscriptions'), amountMinor: 6000n },
+    { categoryId: byName('Lifestyle'), amountMinor: 12000n },
+  ].filter((a, index, list) => a.categoryId && a.amountMinor > 0n && list.findIndex((x) => x.categoryId === a.categoryId) === index)
+
   const budgets: Budget[] = [
     {
       id: uuid(),
@@ -136,14 +157,7 @@ export function createDemoFinanceSnapshot(workspace: Workspace, categories: Cate
       version: 1,
       createdAt: now,
       updatedAt: now,
-      allocations: [
-        { categoryId: byName('Housing'), amountMinor: 90000n },
-        { categoryId: byName('Groceries'), amountMinor: 45000n },
-        { categoryId: byName('Dining'), amountMinor: 25000n },
-        { categoryId: byName('Transport'), amountMinor: 15000n },
-        { categoryId: byName('Subscriptions'), amountMinor: 6000n },
-        { categoryId: byName('Health'), amountMinor: 12000n },
-      ].filter((a) => a.categoryId),
+      allocations,
     },
   ]
 
