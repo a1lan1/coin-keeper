@@ -147,6 +147,15 @@ yarn desktop:build
 
 The packaging script stages an isolated Electron application, installs its runtime dependencies separately and applies `assets/coin-keeper.icns` as the macOS app icon. Distribution to other users requires Apple Developer signing and notarization; signing credentials are intentionally not included.
 
+### Downloadable builds (GitHub Actions)
+
+This repository includes `.github/workflows/release.yml` for public downloadable artifacts:
+
+- `workflow_dispatch` (manual run) uploads artifacts to the workflow run.
+- pushing a tag like `v0.2.1` also runs the workflow and uploads artifacts.
+
+Current artifacts: web `dist` ZIP and an **unsigned** macOS Intel x64 ZIP. The macOS build is unsigned (no Apple Developer certificate/notarization), so macOS Gatekeeper may require manual approval before first launch.
+
 Existing desktop data written by the previous Personal Finance build is copied into the new `coin-keeper.sqlite` store on first launch. Backups in the legacy `personal-finance-backup` format can still be restored; new exports use `coin-keeper-backup`.
 
 ## Supabase cloud setup

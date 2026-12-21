@@ -1,0 +1,110 @@
+name: Release
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  web:
+    name: Web build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Verify lockfile is committed
+        run: |
+          if [ ! -f yarn.lock ]; then
+            echo "yarn.lock is missing. Run yarn install with Yarn 4.18.1 and commit the lockfile first."
+            exit 1
+          fi
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: yarn
+
+      - name: Enable Corepack
+        run: corepack enable
+
+      - name: Verify Yarn version
+        run: test "$(yarn --version)" = "4.18.1"
+
+      - name: Install dependencies
+        run: yarn install --immutable
+
+      - name: Build web/PWA
+        run: yarn build
+
+      - name: Package web dist
+        run: |
+          cd dist
+          zip -r ../coin-keeper-web-dist.zip .
+
+      - name: Upload web artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: coin-keeper-web-dist
+          path: coin-keeper-web-dist.zip
+          if-no-files-found: error
+
+  macos:
+    name: macOS desktop build (unsigned)
+    runs-on: macos-14
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Verify lockfile is committed
+        run: |
+          if [ ! -f yarn.lock ]; then
+            echo "yarn.lock is missing. Run yarn install with Yarn 4.18.1 and commit the lockfile first."
+            exit 1
+          fi
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: yarn
+
+      - name: Enable Corepack
+        run: corepack enable
+
+      - name: Verify Yarn version
+        run: test "$(yarn --version)" = "4.18.1"
+
+      - name: Install dependencies
+        run: yarn install --immutable
+
+      - name: Build web assets
+        run: yarn build
+
+      - name: Prepare desktop app package
+        run: node scripts/prepare-desktop.cjs
+
+      - name: Install desktop runtime dependencies
+        run: cd release-app && yarn install
+
+      - name: Rebuild native dependencies for Electron
+        run: cd release-app && npx @electron/rebuild -f -w better-sqlite3
+
+      - name: Build macOS x64 zip (unsigned)
+        run: cd release-app && npx electron-builder --mac zip --x64 --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+
+      - name: Upload macOS artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: coin-keeper-macos-x64-unsigned
+          path: |
+            release/*.zip
+            release/*.dmg
+          if-no-files-found: error
