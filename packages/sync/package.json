@@ -9,6 +9,6 @@
   "dependencies": {
     "@coin-keeper/domain": "workspace:*",
     "@coin-keeper/storage-contracts": "workspace:*",
-    "@supabase/supabase-js": "^2.119.2"
+    "@supabase/supabase-js": "^2.120.1"
   }
 }
