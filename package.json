@@ -31,12 +31,12 @@
     "@coin-keeper/storage-contracts": "workspace:*",
     "@coin-keeper/storage-web": "workspace:*",
     "@coin-keeper/sync": "workspace:*",
-    "@lucide/vue": "^1.79.0",
+    "@lucide/vue": "^1.94.0",
     "dexie": "^4.4.7",
-    "pinia": "^4.1.0",
+    "pinia": "^4.1.1",
     "reka-ui": "^2.11.0",
-    "vue": "^3.5.46",
-    "vue-router": "^4.6.5"
+    "vue": "^3.5.48",
+    "vue-router": "^5.7.6"
   },
   "devDependencies": {
     "@electron/rebuild": "^4.2.1",
